@@ -164,6 +164,10 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
   const [sentToDesktop, setSentToDesktop] = useState(false);
   const [cardClipPath, setCardClipPath] = useState<string | null>(null);
   const [wrongHand, setWrongHand] = useState<HandSide | null>(null);
+  // the background (table...) looks too much like the hand or the card
+  const [bgIssue, setBgIssue] = useState<"hand" | "card" | "both" | "cardMissing" | null>(null);
+  // the room is too dark or too bright
+  const [lightIssue, setLightIssue] = useState<"dark" | "bright" | null>(null);
   const expectedHandRef = useRef<HandSide | null>(null);
 
   const stage = useStage();
@@ -227,6 +231,10 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
     let alive = true;
     let inspecting = false;
     let missedChecks = 0;
+    let lowHand = 0;
+    let lowCard = 0;
+    let badLight = 0;
+    let cardMisses = 0;
     let maxSide = 960;
     let lastVideoTime = -1;
     let lastFrameAt = performance.now();
@@ -396,7 +404,22 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
         const expected = expectedHandRef.current;
         const wrong = expected && check.handSide && check.handSide !== expected ? check.handSide : null;
         setWrongHand(wrong);
-        const flags: [boolean, boolean, boolean] = wrong
+        // same background problem on 2 checks in a row before we warn (one noisy frame must not flash the alert)
+        lowHand = check.handLowContrast ? lowHand + 1 : 0;
+        lowCard = check.cardLowContrast ? lowCard + 1 : 0;
+        // hand found but no card for ~4.5 s in a row: very often the card blends into a similar or patterned table
+        cardMisses = check.hand && !check.card ? cardMisses + 1 : 0;
+        badLight = check.light && check.light !== "ok" ? (badLight > 0 ? badLight + 1 : 1) : 0;
+        const light = !wrong && badLight >= 2 && check.light && check.light !== "ok" ? check.light : null;
+        setLightIssue(light);
+        const bg =
+          !wrong && !light
+            ? lowHand >= 2 || lowCard >= 2
+              ? lowHand >= 2 && lowCard >= 2 ? "both" : lowCard >= 2 ? "card" : "hand"
+              : cardMisses >= 3 ? "cardMissing" : null
+            : null;
+        setBgIssue(bg);
+        const flags: [boolean, boolean, boolean] = wrong || bg || light
           ? [false, false, false]
           : [
               check.hand === true && check.card === true && check.framed === true && check.resolutionOK === true,
@@ -412,7 +435,11 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
         setLiveMessage(
           wrong
             ? `This is your ${wrong} hand, but you chose your ${expected} hand.`
-            : stale
+            : light
+              ? light === "dark" ? "Too dark. Turn on a light." : "Too bright. Avoid direct light and glare."
+              : bg
+              ? bg === "cardMissing" ? "Card not detected. Use a plain, different-color table." : "Change the background to a different color."
+              : stale
               ? "Live checks are catching up. Hold still."
               : liveCheckMessage(check),
         );
@@ -422,6 +449,8 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
         checkRef.current = [false, false, false];
         setCardClipPath(null);
         setWrongHand(null);
+        setBgIssue(null);
+        setLightIssue(null);
         const detail = e instanceof Error ? e.message.slice(0, 200) : "";
         setLiveMessage(`Live check unavailable${detail ? `: ${detail}` : ""}. Retrying automatically.`);
       } finally {
@@ -603,6 +632,28 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
             <b>That&apos;s your {wrongHand} hand</b>
             <span>
               You chose your {expectedHandRef.current ?? (wrongHand === "left" ? "right" : "left")} hand. Show that hand to the camera, or go back and choose again.
+            </span>
+          </div>
+        )}
+        {!wrongHand && lightIssue && (
+          <div className="ohc-wrong bg" role="alert">
+            <b>{lightIssue === "dark" ? "Not enough light" : "Too much light"}</b>
+            <span>
+              {lightIssue === "dark"
+                ? "Turn on a light."
+                : "Avoid direct light and glare."}
+            </span>
+          </div>
+        )}
+        {!wrongHand && !lightIssue && bgIssue && (
+          <div className="ohc-wrong bg" role="alert">
+            <b>{bgIssue === "cardMissing" ? "Card not detected" : "Change the background"}</b>
+            <span>
+              {bgIssue === "cardMissing"
+                ? "Use a plain table in a different color from your card."
+                : bgIssue === "card"
+                ? "The table looks like your card. Use a different color."
+                : "The table is too similar. Use a different color."}
             </span>
           </div>
         )}

@@ -169,6 +169,109 @@ def consensus(widths):
     return float(np.median(w[keep])) if keep.sum() >= MIN_SECTIONS else None
 
 
+# ---- background check: is the table (or anything behind) too close in colour to the hand or to the card? ----
+# CIELAB colour distance (about 2.3 is just noticeable, 10 to 15 means "similar").
+BG_DELTA_E = float(os.environ.get('RING_BG_DELTA_E', '14'))
+BG_SIMILAR_FRACTION = float(os.environ.get('RING_BG_SIMILAR_FRACTION', '0.4'))
+
+
+def _disc(size):
+    size = max(1, int(size))
+    return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * size + 1, 2 * size + 1))
+
+
+def _contrast(lab, inside, ring):
+    """(median colour distance, share of the surrounding pixels that look like the object) or None when there is too little to compare."""
+    if int(inside.sum()) < 40 or int(ring.sum()) < 150:
+        return None
+    mine = np.median(lab[inside], axis=0)
+    around = lab[ring]
+    delta = float(np.linalg.norm(mine - np.median(around, axis=0)))
+    share = float((np.linalg.norm(around - mine, axis=1) < 10).mean())
+    return delta, share
+
+
+def background_check(image, lm, q=None):
+    """Compares the hand (and the card when found) with a ring of background around it.
+    Never raises: a problem here must not break the live check."""
+    try:
+        h, w = image.shape[:2]
+        k = min(1.0, 480 / max(h, w))
+        small = cv2.resize(image, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else image
+        hs, ws = small.shape[:2]
+        lab = cv2.cvtColor(small.astype(np.float32) / 255.0, cv2.COLOR_BGR2LAB)
+        pts = np.round(lm * k).astype(np.int32)
+        unit = max(6.0, float(np.linalg.norm(pts[9] - pts[10])))
+        hand = np.zeros((hs, ws), np.uint8)
+        cv2.fillConvexPoly(hand, cv2.convexHull(pts[[0, 1, 5, 9, 13, 17]]), 255)
+        hand = cv2.erode(hand, _disc(unit * .12))
+        for chain in ([1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]):
+            for a, b in zip(chain, chain[1:]):
+                cv2.line(hand, tuple(int(v) for v in pts[a]), tuple(int(v) for v in pts[b]), 255, max(2, int(unit * .3)))
+        card = None
+        if q is not None:
+            card = np.zeros((hs, ws), np.uint8)
+            cv2.fillConvexPoly(card, np.round(q * k).astype(np.int32), 255)
+        out = {}
+
+        ring = (cv2.dilate(hand, _disc(unit * 2.2)) > 0) & ~(cv2.dilate(hand, _disc(unit * 1.0)) > 0)
+        if card is not None:
+            ring &= ~(cv2.dilate(card, _disc(unit * .3)) > 0)
+        result = _contrast(lab, hand > 0, ring)
+        if result:
+            out['handLowContrast'] = bool(result[0] < BG_DELTA_E or result[1] > BG_SIMILAR_FRACTION)
+            out['handBgDelta'] = round(result[0], 1)
+
+        if card is not None:
+            short = float(min(np.linalg.norm(q[i] - q[(i + 1) % 4]) for i in range(4))) * k
+            inside = cv2.erode(card, _disc(short * .12)) > 0
+            ring = (cv2.dilate(card, _disc(short * .55)) > 0) & ~(cv2.dilate(card, _disc(short * .1)) > 0) & ~(cv2.dilate(hand, _disc(unit * .5)) > 0)
+            result = _contrast(lab, inside, ring)
+            if result:
+                out['cardLowContrast'] = bool(result[0] < BG_DELTA_E or result[1] > BG_SIMILAR_FRACTION)
+                out['cardBgDelta'] = round(result[0], 1)
+        return out
+    except Exception as error:  # noqa: BLE001
+        test_log(f'background check skipped: {error!r}')
+        return {}
+
+
+# ---- lighting check: too dark or too bright (also glare on the hand) ----
+LIGHT_DARK = float(os.environ.get('RING_LIGHT_DARK', '55'))      # median brightness (0-255) below this = too dark
+LIGHT_BRIGHT = float(os.environ.get('RING_LIGHT_BRIGHT', '215'))  # median brightness above this = too bright
+LIGHT_CLIPPED = float(os.environ.get('RING_LIGHT_CLIPPED', '0.25'))  # share of burnt-out pixels = too bright
+
+
+def light_check(image, lm=None):
+    """{'light': 'dark'|'bright'|'ok', 'lightLevel': median brightness}. Never raises."""
+    try:
+        h, w = image.shape[:2]
+        k = min(1.0, 240 / max(h, w))
+        small = cv2.resize(image, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else image
+        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        median = float(np.median(gray))
+        clipped = float((gray >= 250).mean())
+        state = 'ok'
+        if median < LIGHT_DARK:
+            state = 'dark'
+        elif median > LIGHT_BRIGHT or clipped > LIGHT_CLIPPED:
+            state = 'bright'
+        if state == 'ok' and lm is not None:
+            pts = np.round(lm * k).astype(np.int32)
+            mask = np.zeros(gray.shape, np.uint8)
+            cv2.fillConvexPoly(mask, cv2.convexHull(pts[[0, 1, 5, 9, 13, 17]]), 255)
+            if int((mask > 0).sum()) > 40:
+                palm = float(np.median(gray[mask > 0]))
+                if palm > 225:
+                    state = 'bright'
+                elif palm < 45:
+                    state = 'dark'
+        return {'light': state, 'lightLevel': round(median)}
+    except Exception as error:  # noqa: BLE001
+        test_log(f'light check skipped: {error!r}')
+        return {}
+
+
 def locate(image, inspect):
     h, w = image.shape[:2]
     factor = min(1, 2400 / max(w, h))
@@ -178,7 +281,7 @@ def locate(image, inspect):
     hands = detect_hands(image, detector)
     if not hands:
         if inspect:
-            return image, None, dict(hand=False, card=False, spread=False, flat=False)
+            return image, None, dict(hand=False, card=False, spread=False, flat=False, **light_check(image))
         raise ValueError('No hand was detected. Show your whole hand, palm down, with all four fingers separated.')
     lm = max(hands, key=lambda p: np.ptp(p[:, 0]) * np.ptp(p[:, 1]))
     side_of_hand = hand_side(lm)
@@ -186,7 +289,7 @@ def locate(image, inspect):
         q = card_quad(image, lm)
     except ValueError:
         if inspect:
-            return image, None, dict(hand=True, card=False, spread=False, flat=False, handSide=side_of_hand)
+            return image, None, dict(hand=True, card=False, spread=False, flat=False, handSide=side_of_hand, **background_check(image, lm), **light_check(image, lm))
         raise
     length = np.linalg.norm(lm[9] - lm[10])
     spread = all(np.linalg.norm(lm[a] - lm[b]) > length * .6 for a, b in [(8, 12), (12, 16), (16, 20)])
@@ -200,7 +303,8 @@ def locate(image, inspect):
     if inspect:
         return image, None, dict(hand=True, card=True, spread=bool(spread), flat=bool(flat), framed=framed, handSide=side_of_hand,
                                  pixelScale=float((np.linalg.norm(q[0] - q[1]) + np.linalg.norm(q[2] - q[3])) / (2 * 85.6)),
-                                 cardQuad=[[round(float(x) / w, 4), round(float(y) / h, 4)] for x, y in q])
+                                 cardQuad=[[round(float(x) / w, 4), round(float(y) / h, 4)] for x, y in q],
+                                 **background_check(image, lm, q), **light_check(image, lm))
     if not spread:
         raise ValueError('Separate all four fingers so their edges do not touch, then retake the photo.')
     return image, (lm, q), None

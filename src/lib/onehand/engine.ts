@@ -42,6 +42,14 @@ export type LiveCheck = {
   cardQuad?: number[][];
   /** which hand the camera sees (back of the hand up); null when it cannot tell */
   handSide?: HandSide | null;
+  /** the background is too close in colour to the hand / to the card */
+  handLowContrast?: boolean;
+  cardLowContrast?: boolean;
+  /** colour distance behind the numbers above (for tuning only) */
+  handBgDelta?: number;
+  cardBgDelta?: number;
+  light?: "dark" | "bright" | "ok";
+  lightLevel?: number;
 };
 
 /* ------------------------------ HTTP ------------------------------ */

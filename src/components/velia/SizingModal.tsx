@@ -224,9 +224,6 @@ function StripRuler({
   );
 }
 
-/** the phone guide plays once per page load, before the first question */
-let mobileGuideShown = false;
-
 type Props = {
   onClose: () => void;
   onComplete: (outcome: Outcome) => void;
@@ -266,10 +263,6 @@ export function SizingModal({ onClose, onComplete }: Props) {
   const [reopen, setReopen] = useState(false);
   const [pairKey, setPairKey] = useState(0);
   const mobile = useIsMobile();
-  const [mobileGuide, setMobileGuide] = useState(false);
-  useEffect(() => {
-    if (mobile && !mobileGuideShown && !readJson(SIZING_STATE_KEY)) setMobileGuide(true);
-  }, [mobile]);
   // measuring with a ring or a paper strip needs a big screen: not offered on a phone
   const blocked = (id: MethodId) => mobile && (id === "ring" || id === "strip");
   /** where a method screen returns to: the methods page, or the result table when it was opened with Edit */
@@ -1182,40 +1175,6 @@ export function SizingModal({ onClose, onComplete }: Props) {
         <Pill onClick={() => onComplete({ kind: "kit", camera: cameraSize })}>Get the sizing kit · $20</Pill>
       </div>
     );
-  }
-
-  if (mobileGuide && screen === "gender") {
-    body = (
-      <div className="oh-guide">
-        <video
-          className="oh-guide-video portrait"
-          poster="/velia/guide/guide-mobile-poster.jpg"
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          aria-label="Guide: how to find your ring size on your phone, step by step"
-        >
-          <source src="/velia/guide/guide-mobile.webm" type="video/webm" />
-          <source src="/velia/guide/guide-mobile.mp4" type="video/mp4" />
-        </video>
-        <p className="oh-guide-cap">A 35 second guide to the whole tool. You can skip it at any time.</p>
-        <div className="oh-guide-actions">
-          <button
-            type="button"
-            className="oh-guide-btn"
-            onClick={() => {
-              mobileGuideShown = true;
-              setMobileGuide(false);
-            }}
-          >
-            Skip tutorial
-          </button>
-        </div>
-      </div>
-    );
-    footer = null;
   }
 
   return (

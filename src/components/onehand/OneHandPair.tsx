@@ -9,8 +9,6 @@ import { PAIR_SESSION_KEY, readJson, writeJson } from "@/lib/onehand/resume";
 import { createSession, getSession, type FingerKey, type Gender, type HandSide, type OneHandSession } from "@/lib/onehand/engine";
 
 const ACTIVE_MS = 16000;
-/** the guide plays once per page load; going back to this step does not replay it */
-let guideShown = false;
 
 const PHASE_TEXT: Record<string, string> = {
   guide: "Follow the steps on your phone.",
@@ -49,12 +47,7 @@ export function OneHandPair({
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const [phase, setPhase] = useState<string | null>(null);
-  // the how-to guide plays first; skipping it shows the QR code (not after a reload: the customer is already scanning)
-  const [guide, setGuide] = useState(!resume && !guideShown && !reopenId);
-  const [reduceMotion, setReduceMotion] = useState(false);
   const mobile = useIsMobile();
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
   // on a phone the customer can measure right here, without scanning a QR code
   const [phoneOpen, setPhoneOpen] = useState(Boolean(reopenId));
   const localRef = useRef(Boolean(reopenId));
@@ -105,10 +98,6 @@ export function OneHandPair({
 
   useEffect(() => onConnectedChange(connected), [connected, onConnectedChange]);
 
-  useEffect(() => {
-    setReduceMotion(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
-  }, []);
-
   if (phoneOpen && id) {
     return (
       <PhoneFlow
@@ -145,38 +134,6 @@ export function OneHandPair({
         <h1 className="velia-h1 oh-title">Phone connected</h1>
         <p className="velia-desc oh-sub">{(phase && PHASE_TEXT[phase]) || "Follow the steps on your phone."}</p>
         {error && <div className="msg amber oh-msg">{error}</div>}
-      </div>
-    );
-  }
-
-  if (guide && !ready) return null;
-
-  if (guide && !mobile) {
-    return (
-      <div className="oh-guide">
-        <video
-          className="oh-guide-video"
-          poster="/velia/guide/guide-poster.jpg"
-          autoPlay={!reduceMotion}
-          controls={reduceMotion}
-          muted
-          loop
-          playsInline
-          preload="auto"
-          aria-label="Guide: how to measure your ring size, step by step"
-        >
-          <source src="/velia/guide/guide.webm" type="video/webm" />
-          <source src="/velia/guide/guide.mp4" type="video/mp4" />
-        </video>
-        <p className="oh-guide-cap">A 40 second guide to the whole tool. You can skip it at any time.</p>
-        <div className="oh-guide-actions">
-          <button type="button" className="oh-guide-btn" onClick={() => {
-              guideShown = true;
-              setGuide(false);
-            }}>
-            Skip tutorial and scan the QR code
-          </button>
-        </div>
       </div>
     );
   }
@@ -221,9 +178,6 @@ export function OneHandPair({
         Scan the QR and follow the steps, it takes less than 2 minutes.
       </p>
       {url ? <QrCode value={url} /> : <div className="oh-qr oh-qr-wait" aria-busy="true" />}
-      <button type="button" className="oh-guide-again" onClick={() => setGuide(true)}>
-        Watch the guide again
-      </button>
       {local && (
         <div className="msg amber oh-msg">
           This address only works on this computer. Open the site through its public https address (or set NEXT_PUBLIC_PUBLIC_URL) so the QR code opens on your phone.
