@@ -1413,3 +1413,7 @@ html:has(.velia-pdp) main {
 @keyframes oh-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes oh-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { .oh-tile, .oh-diff .oh-diff-note span { animation: none; } }
+
+/* method cards: one photo each (public/velia/pick-*.png) */
+.velia-pick-art img.art { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; transform: none; left: 0; top: 0; }
+.velia-pick-art.kit img.art { object-fit: cover; }

@@ -1,7 +1,6 @@
 .hp { display: flex; justify-content: center; gap: 16px; margin: 8px auto 0; }
 .hp-hand { flex: 1; max-width: 200px; text-align: center; padding: 8px 8px 8px; border: 1px solid #ececec; border-radius: 20px; background: #fafafa; transition: border-color .2s, background .2s, box-shadow .2s; }
 .hp-hand.active { border-color: #1a6dff; background: #fff; box-shadow: 0 6px 22px rgba(0, 0, 0, .08); }
-.hp-hand svg { width: 100%; height: auto; display: block; overflow: visible; max-height: 170px; }
 .hp-f { cursor: pointer; outline: none; }
 .hp-hand-bg { fill: #eaf1fd; }
 .hp-outline { fill: none; stroke: #7f97c8; stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
@@ -40,3 +39,15 @@
 .oh-advice.info { background: #eef4ff; border-color: #bcd3ff; }
 .oh-advice.info h2 { color: #0a3fa8; }
 .oh-row.nosize .oh-size { color: #9a9a9a; }
+
+/* hand picker with photos (public/velia/hands/F_L, F_R, M_L, M_R) */
+.hp { gap: 22px; width: 100%; }
+.hp-hand { flex: 1 1 0; max-width: 230px; min-width: 0; }
+.hp-photo { position: relative; width: 100%; aspect-ratio: 868 / 1086; border-radius: 16px; overflow: hidden; background: #f3f3f3; }
+.hp-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+.hp-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* each finger is outlined like it is being drawn when the pointer is on it, and stays filled once chosen */
+.hp-fing { fill: rgba(26, 109, 255, 0); stroke: #1a6dff; stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; cursor: pointer; outline: none; pointer-events: all; -webkit-tap-highlight-color: transparent; transition: fill .25s ease, stroke-dashoffset .45s ease; }
+.hp-fing:hover, .hp-fing:focus-visible { fill: rgba(26, 109, 255, .2); stroke-dashoffset: 0; }
+.hp-fing.on { fill: rgba(26, 109, 255, .32); stroke-dashoffset: 0; stroke-width: 9; }
+@media (max-width: 640px) { .hp { gap: 14px; } .hp-hand { max-width: 170px; } }

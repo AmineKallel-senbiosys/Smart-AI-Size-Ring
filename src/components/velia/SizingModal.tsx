@@ -53,6 +53,8 @@ const PICK_CARDS: { id: MethodId; title: string; sub: string }[] = [
   { id: "strip", title: "Measure my finger with paper", sub: "Wrap a strip, mark it,\nmeasure on screen" },
 ];
 
+const PICK_ART = { known: "/velia/pick-known.png", kit: "/velia/pick-kit.png", ring: "/velia/pick-ring2.png", strip: "/velia/pick-strip2.png" } as const;
+
 type RowId = "known" | "kit" | "camera" | "ring" | "strip";
 /** Fixed order of the result table. "sure" = we trust it, the others can be a mistake. */
 const TABLE_ROWS: { id: RowId; title: string; sub: string; sure: boolean }[] = [
@@ -690,22 +692,8 @@ export function SizingModal({ onClose, onComplete }: Props) {
                 onClick={() => openPick(card.id)}
               >
                 <span className={`velia-pick-art ${card.id}`} aria-hidden>
-                  {card.id === "known" && (
-                    <>
-                      <i data-n="6" />
-                      <i data-n="8" />
-                      <i data-n="12" />
-                    </>
-                  )}
-                  {card.id === "kit" && (
-                    <span className="kit">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  )}
-                  {card.id === "ring" && <span className="rot"><img src="/velia/pick-ring.png" alt="" /></span>}
-                  {card.id === "strip" && <img className="strip" src="/velia/pick-strip.png" alt="" />}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="art" src={PICK_ART[card.id as keyof typeof PICK_ART]} alt="" draggable={false} />
                 </span>
                 <span className="txt">
                   <b>{card.title}</b>

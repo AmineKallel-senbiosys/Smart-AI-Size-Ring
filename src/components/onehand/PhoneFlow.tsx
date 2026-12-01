@@ -86,7 +86,7 @@ async function takeFrame(track: MediaStreamTrack, video: HTMLVideoElement) {
 const DESIGN_W = 393;
 const DESIGN_H = 740;
 const PHONE_INTRO_SRC = "/velia/phone-intro.jpg";
-const PHONE_THUMB_SRC = "/velia/phone-thumb.png";
+const PHONE_THUMB_SRC = "/velia/card-s.png";
 
 function useStage() {
   const [box, setBox] = useState({ scale: 1, top: 0 });

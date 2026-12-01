@@ -48,7 +48,7 @@ export function GenderStep({
       </div>
       <p className="hp-q">Where will you wear your Velia?</p>
       <p className="hp-sub">Tap a finger to try the ring on. We&apos;ll measure that hand.</p>
-      <HandPicker value={wear} onChange={onWear} />
+      <HandPicker value={wear} gender={gender} onChange={onWear} />
       <p className="hp-pick" aria-live="polite">
         {wear ? (
           <>
