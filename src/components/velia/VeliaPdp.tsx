@@ -126,9 +126,33 @@ export function VeliaPdp({ openSizingOnMount = false }: Props) {
                 >
                   <div className="velia-rrow">
                     <span className={`velia-radio ${mode === "know" ? "on" : ""}`} />
-                    <span className="t">I know my size</span>
+                    <span className="t">Select the size</span>
                   </div>
                   <div className="velia-know-extra">
+                    <button
+                      type="button"
+                      className="velia-find"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSizingOpen(true);
+                      }}
+                    >
+                      <span className="ico" aria-hidden>
+                        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#121212" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="16" cy="16" r="4.3" />
+                          <path d="M6.5 15a9.5 9.5 0 0 1 16.3-6.6" />
+                          <path d="M23.5 4.8v4h-4" />
+                          <path d="M25.5 17a9.5 9.5 0 0 1-16.3 6.6" />
+                          <path d="M8.5 27.2v-4h4" />
+                        </svg>
+                      </span>
+                      <span className="tx">
+                        <b>Find your size online</b>
+                        <span>Will take 2 min</span>
+                      </span>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img className="arr" src="/velia/icon-arrow.svg" alt="" />
+                    </button>
                     <div className="velia-chips">
                       {SIZE_CHIPS.map((size) => (
                         <button
@@ -145,16 +169,6 @@ export function VeliaPdp({ openSizingOnMount = false }: Props) {
                         </button>
                       ))}
                     </div>
-                    <button
-                      type="button"
-                      className="velia-btn-outline"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSizingOpen(true);
-                      }}
-                    >
-                      Measure it online first
-                    </button>
                   </div>
                 </div>
 

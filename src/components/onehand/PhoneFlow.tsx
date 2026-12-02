@@ -26,10 +26,10 @@ import {
 type Phase = "loading" | "missing" | "intro" | "camera" | "processing" | "result" | "error";
 
 const TIPS: [string, string][] = [
-  ["Use a standard-size card", "Any bank-card-size card works. A blank one is best. Nothing on it is read or stored."],
+  ["Use a standard-size card", "The data on your card is protected. Nothing is saved."],
   ["Place the card above your fingertips", "Keep all four edges of the card visible and flat on the same surface as your hand."],
   ["Back of the hand toward the camera", "Rest your palm lightly on the surface and gently spread all five fingers."],
-  ["Choose a plain, matte background", "A medium tone, neither very light nor very dark, keeps the edges clear."],
+  ["Don't press too hard", "Putting too much pressure on your fingers can make them look wider and can impact the result."],
   ["Lay your phone flat", "Hold the phone directly above, level within 3°. The photo is taken automatically."],
 ];
 
@@ -144,9 +144,11 @@ type PhoneFlowProps = {
   initialFinger?: FingerKey;
   /** used on the website itself: leave the camera flow and go back to the website */
   onExit?: () => void;
+  /** a retake: the finger and size shown before. The phone then says "thank you" and compares the two sizes. */
+  previous?: { finger: FingerKey; display: string; hand?: HandSide };
 };
 
-function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
+function PhoneFlowInner({ sessionId, onDone, initialFinger, previous }: PhoneFlowProps) {
   const [phase, setPhase] = useState<Phase>(sessionId ? "loading" : "missing");
   const [session, setSession] = useState<OneHandSession | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -159,11 +161,24 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
   const [bubble, setBubble] = useState<{ x: number; y: number; angle: number } | null>(null);
   const [needsMotion, setNeedsMotion] = useState(false);
   const [checkMs, setCheckMs] = useState<number | null>(null);
-  const [selected, setSelected] = useState<FingerKey>(initialFinger ?? "index");
+  const [selected, setSelected] = useState<FingerKey>(initialFinger ?? "little");
+  // a new measurement selects the little finger first (or the first finger with a size); coming back keeps the customer's choice
+  const autoPicked = useRef(false);
+  useEffect(() => {
+    if (phase !== "result" || !session || initialFinger || autoPicked.current) return;
+    const view = sizeRows(session);
+    if (!view) return;
+    autoPicked.current = true;
+    const pick = view.rows.find((row) => row.finger === "little" && row.size != null) ?? view.rows.find((row) => row.size != null);
+    if (pick) setSelected(pick.finger);
+  }, [phase, session, initialFinger]);
   const [examples, setExamples] = useState(false);
   const [sentToDesktop, setSentToDesktop] = useState(false);
   const [cardClipPath, setCardClipPath] = useState<string | null>(null);
   const [wrongHand, setWrongHand] = useState<HandSide | null>(null);
+  // retake: the hand in front of the camera is not the one measured the first time
+  const [otherHand, setOtherHand] = useState<HandSide | null>(null);
+  const previousHandRef = useRef<HandSide | null>(previous?.hand ?? null);
   // the background (table...) looks too much like the hand or the card
   const [bgIssue, setBgIssue] = useState<"hand" | "card" | "both" | "cardMissing" | null>(null);
   // the room is too dark or too bright
@@ -188,7 +203,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
   }, [phase]);
 
   useEffect(() => {
-    expectedHandRef.current = session?.next?.side ?? null;
+    expectedHandRef.current = session?.next?.side === "left" || session?.next?.side === "right" ? session.next.side : null;
   }, [session]);
 
   /* load the session the QR code points to */
@@ -404,6 +419,8 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
         const expected = expectedHandRef.current;
         const wrong = expected && check.handSide && check.handSide !== expected ? check.handSide : null;
         setWrongHand(wrong);
+        const prevHand = previousHandRef.current;
+        setOtherHand(prevHand && check.handSide && check.handSide !== prevHand ? check.handSide : null);
         // same background problem on 2 checks in a row before we warn (one noisy frame must not flash the alert)
         lowHand = check.handLowContrast ? lowHand + 1 : 0;
         lowCard = check.cardLowContrast ? lowCard + 1 : 0;
@@ -561,10 +578,48 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
         </div>
       );
     }
+    if (previous) {
+      const row = view.rows.find((item) => item.finger === previous.finger);
+      const now = row?.size != null ? row.display : null;
+      const same = now != null && now === previous.display;
+      return (
+        <div className="oh-phone oh-phone-center">
+          <h1 className="oh-p-title">Thank you</h1>
+          <p className="oh-p-sub">We measured your finger again.</p>
+          {previous.hand && previous.hand !== view.hand && (
+            <p className="oh-p-sub oh-retake-msg">
+              You measured your {previous.hand} hand before. This new photo is your {view.hand} hand.
+            </p>
+          )}
+          <p className="oh-p-sub oh-retake-msg">
+            {now == null
+              ? "We couldn't size it from the new photo. Your previous size is kept."
+              : same
+                ? `We found the same size: US ${now}.`
+                : `It was US ${previous.display}. With the new photo we found US ${now}.`}
+          </p>
+          {onDone ? (
+            <button
+              type="button"
+              className="oh-p-btn"
+              onClick={() => {
+                if (sessionId) publishActivity(sessionId, "done").catch(() => {});
+                if (session) onDone(session, previous.finger);
+              }}
+            >
+              Continue
+            </button>
+          ) : (
+            <p className="ohr-done">You can go back to your computer.</p>
+          )}
+        </div>
+      );
+    }
     return (
       <div className="oh-phone">
         <div className="ohc-stage" style={stageStyle}>
           <h1 className="ohr-title">Recommended size</h1>
+          <p className="oh-hand-tag ohr-tag">Your {view.hand} hand</p>
           <div className="ohr-hand">
             <HandPhoto hand={view.hand} finger={selected} />
           </div>
@@ -643,6 +698,12 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
                 ? "Turn on a light."
                 : "Avoid direct light and glare."}
             </span>
+          </div>
+        )}
+        {!wrongHand && !lightIssue && !bgIssue && otherHand && previous?.hand && (
+          <div className="ohc-wrong bg" role="status">
+            <b>That&apos;s your {otherHand} hand</b>
+            <span>You measured your {previous.hand} hand before.</span>
           </div>
         )}
         {!wrongHand && !lightIssue && bgIssue && (
@@ -759,7 +820,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
         </PhotoSlot>
         <h1 className="ohi-title">Take a photo of your hand with a standard-size card</h1>
         <button type="button" className="ohi-examples" onClick={() => setExamples(true)}>
-          See examples
+          More information
         </button>
         <div className="ohi-note">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2171ff" strokeWidth="1.5" aria-hidden>
@@ -777,7 +838,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger }: PhoneFlowProps) {
       {examples && (
         <div className="ohi-sheet-scrim" role="presentation" onClick={() => setExamples(false)}>
           <div className="ohi-sheet" role="dialog" aria-modal="true" aria-label="Examples" onClick={(e) => e.stopPropagation()}>
-            <h2>For a better photo</h2>
+            <h2>More information</h2>
             <div className="oh-tips">
               {TIPS.map(([heading, copy]) => (
                 <div key={heading}>

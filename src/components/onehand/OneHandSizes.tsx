@@ -36,6 +36,7 @@ export function OneHandSizes({
       </div>
       <div className="oh-list">
         <h1 className="velia-h1">Recommended size</h1>
+        <p className="oh-hand-tag">Your {view.hand} hand</p>
         {selNoSize && selRow && (
           <div className="oh-advice info" role="status">
             <h2>We couldn&apos;t size your {selRow.label.toLowerCase()} from the photo</h2>
@@ -92,7 +93,7 @@ export function OneHandSizes({
                 className={`oh-row ${on ? "on" : ""} ${row.size == null ? "nosize" : ""}`}
                 onClick={() => onSelect(row.finger)}
               >
-                <span className="oh-size">{row.display}</span>
+                <span className={`oh-size ${row.between ? "two" : ""}`}>{row.display}</span>
                 {row.bestFit && <span className="oh-badge">Best fit</span>}
                 <span className={`velia-radio ${on ? "on" : ""}`} aria-hidden />
                 <span className="oh-finger">{row.label}</span>

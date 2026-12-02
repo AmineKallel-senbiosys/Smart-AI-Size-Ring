@@ -30,9 +30,11 @@ export function OneHandPair({
   reopenId,
   initialFinger,
   onRestart,
+  previous,
 }: {
   gender: Gender;
-  hand: HandSide;
+  /** "auto": no hand chosen, the photo tells which hand it is */
+  hand: HandSide | "auto";
   onConnectedChange: (connected: boolean) => void;
   onComplete: (session: OneHandSession, finger?: FingerKey) => void;
   /** after a page reload: keep the same QR session instead of creating a new one */
@@ -42,6 +44,8 @@ export function OneHandPair({
   initialFinger?: FingerKey;
   /** phone: leaving the reopened sizes page, start again with a new session */
   onRestart?: () => void;
+  /** a retake: the finger and size shown before (the phone compares it with the new photo) */
+  previous?: { finger: FingerKey; display: string; hand?: HandSide };
 }) {
   const [session, setSession] = useState<OneHandSession | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +72,7 @@ export function OneHandPair({
       getSession(reopenId).then(setSession).catch(make);
       return;
     }
-    const saved = resume ? readJson<{ id: string; hand: HandSide; gender: Gender }>(PAIR_SESSION_KEY) : null;
+    const saved = resume ? readJson<{ id: string; hand: HandSide | "auto"; gender: Gender }>(PAIR_SESSION_KEY) : null;
     if (saved && saved.hand === hand && saved.gender === gender) {
       getSession(saved.id).then(setSession).catch(make);
     } else {
@@ -103,6 +107,7 @@ export function OneHandPair({
       <PhoneFlow
         sessionId={id}
         initialFinger={initialFinger}
+        previous={previous}
         onExit={() => {
           if (reopenId) {
             onRestart?.();
@@ -133,6 +138,7 @@ export function OneHandPair({
       <div className="oh-center">
         <h1 className="velia-h1 oh-title">Phone connected</h1>
         <p className="velia-desc oh-sub">{(phase && PHASE_TEXT[phase]) || "Follow the steps on your phone."}</p>
+        {phase === "processing" && <div className="oh-spin" role="status" aria-label="Measuring" />}
         {error && <div className="msg amber oh-msg">{error}</div>}
       </div>
     );
@@ -167,7 +173,7 @@ export function OneHandPair({
 
   const base = (process.env.NEXT_PUBLIC_PUBLIC_URL || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/$/, "");
   const local = /^https?:\/\/(localhost|127\.|\[::1\])/.test(base);
-  const url = id ? `${base}/m?s=${id}` : "";
+  const url = id ? `${base}/m?s=${id}${previous ? `&f=${previous.finger}&p=${encodeURIComponent(previous.display)}${previous.hand ? `&h=${previous.hand}` : ""}` : ""}` : "";
 
   return (
     <div className="oh-center">

@@ -9,7 +9,6 @@ import "@/components/velia/mobile-modal.css";
 import { SIZING_STATE_KEY, readJson, writeJson } from "@/lib/onehand/resume";
 import { useIsMobile } from "@/lib/onehand/device";
 import { GenderStep } from "@/components/onehand/GenderStep";
-import { type WearTarget } from "@/components/onehand/HandPicker";
 import { OneHandPair } from "@/components/onehand/OneHandPair";
 import { OneHandSizes } from "@/components/onehand/OneHandSizes";
 import { sizeRows, type FingerKey, type Gender, type HandSide, type OneHandSession } from "@/lib/onehand/engine";
@@ -32,7 +31,7 @@ import {
 } from "@/lib/explore-flow";
 
 type Screen = "gender" | "pair" | "sizes" | "hub" | "known" | "kitSizer" | "cal" | "ring" | "strip" | "result" | "kit";
-type CameraSize = { finger: FingerKey; hand: HandSide; gender: Gender | null; size: number; display: string; at: number };
+type CameraSize = { finger: FingerKey; hand: HandSide; gender: Gender | null; size: number; also?: number | null; display: string; at: number };
 type Outcome =
   | { kind: "size"; us: AvailableUsSize; camera?: CameraSize | null }
   | { kind: "kit"; camera?: CameraSize | null };
@@ -53,9 +52,17 @@ const PICK_CARDS: { id: MethodId; title: string; sub: string }[] = [
   { id: "strip", title: "Measure my finger with paper", sub: "Wrap a strip, mark it,\nmeasure on screen" },
 ];
 
+/** Text of the (i) pop-up on the result screen (from https://veliaring.com/pages/why-velia, in short). */
+const WHY_VELIA_URL = "https://veliaring.com/pages/why-velia";
+const WHY_VELIA: [string, string][] = [
+  ["Miniature PPG module", "Velia builds its own light sensor module, so advanced sensing fits in a very slim ring."],
+  ["108 optical paths", "Six photodetectors and 18 LEDs create 108 light paths, to capture precise data day and night."],
+  ["360° constellation", "Sensors all around the ring keep the tracking accurate, even when the ring turns on your finger."],
+];
+
 const PICK_ART = { known: "/velia/pick-known.png", kit: "/velia/pick-kit.png", ring: "/velia/pick-ring2.png", strip: "/velia/pick-strip2.png" } as const;
 
-type RowId = "known" | "kit" | "camera" | "ring" | "strip";
+type RowId = "known" | "kit" | "camera" | "cameraLo" | "ring" | "strip";
 /** Fixed order of the result table. "sure" = we trust it, the others can be a mistake. */
 const TABLE_ROWS: { id: RowId; title: string; sub: string; sure: boolean }[] = [
   { id: "known", title: "Jeweler size", sub: "Size given by a jeweler", sure: true },
@@ -234,13 +241,18 @@ type Props = {
 export function SizingModal({ onClose, onComplete }: Props) {
   const [screen, setScreen] = useState<Screen>("gender");
   const [gender, setGender] = useState<Gender | null>(null);
-  const [oneHand, setOneHand] = useState<HandSide>("left");
-  const [wear, setWear] = useState<WearTarget | null>(null);
+  // "auto": the photo tells which hand it is; a real side is only set to ask for the other hand
+  const [oneHand, setOneHand] = useState<HandSide | "auto">("auto");
   const [checkedHands, setCheckedHands] = useState<HandSide[]>([]);
   const [paired, setPaired] = useState(false);
   const [ohSession, setOhSession] = useState<OneHandSession | null>(null);
   const [ohFinger, setOhFinger] = useState<FingerKey>("index");
   const [aiSize, setAiSize] = useState<number | null>(null);
+  // second size when the finger sits between two sizes (e.g. 10 or 12)
+  const [aiAlso, setAiAlso] = useState<number | null>(null);
+  const [retakeOpen, setRetakeOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [retakeNote, setRetakeNote] = useState<string | null>(null);
   const [comfortFingers, setComfortFingers] = useState<string[]>([]);
   const [pickCard, setPickCard] = useState<MethodId>("known");
   const [pickTouched, setPickTouched] = useState(false);
@@ -272,13 +284,11 @@ export function SizingModal({ onClose, onComplete }: Props) {
 
   // After a reload (F5 or dev hot reload) come back to the same step with the same QR session.
   useEffect(() => {
-    const saved = readJson<{ screen: Screen; gender: Gender | null; wear: WearTarget | null; oneHand: HandSide }>(SIZING_STATE_KEY);
+    const saved = readJson<{ screen: Screen; gender: Gender | null; oneHand: HandSide | "auto" }>(SIZING_STATE_KEY);
     if (!saved || !saved.gender) return;
     setGender(saved.gender);
-    setWear(saved.wear);
-    setOneHand(saved.oneHand);
-    if (saved.screen === "pair" && saved.wear) {
-      setOhFinger(saved.wear.finger);
+    setOneHand(saved.oneHand ?? "auto");
+    if (saved.screen === "pair") {
       setResume(true);
       setScreen("pair");
     }
@@ -286,9 +296,9 @@ export function SizingModal({ onClose, onComplete }: Props) {
 
   useEffect(() => {
     if (gender && (screen === "gender" || screen === "pair" || screen === "sizes")) {
-      writeJson(SIZING_STATE_KEY, { screen: screen === "sizes" ? "pair" : screen, gender, wear, oneHand });
+      writeJson(SIZING_STATE_KEY, { screen: screen === "sizes" ? "pair" : screen, gender, oneHand });
     }
-  }, [screen, gender, wear, oneHand]);
+  }, [screen, gender, oneHand]);
 
   useEffect(() => {
     const stored = loadCalibration();
@@ -316,7 +326,8 @@ export function SizingModal({ onClose, onComplete }: Props) {
   // the methods page always uses the card design, with or without a size from the photo
   const pickMode = true;
   // A measurement that lands on the same US size as the photo confirms it, whatever the fit label says.
-  const confirmed = aiSize != null && readings.some((r) => r.us != null && Number(r.us) === aiSize && !r.belowChart);
+  const confirmed = aiSize != null && readings.some((r) => r.us != null && (Number(r.us) === aiSize || Number(r.us) === aiAlso) && !r.belowChart);
+  const aiText = aiSize == null ? "" : aiAlso != null ? `${Math.min(aiSize, aiAlso)} or ${Math.max(aiSize, aiAlso)}` : String(aiSize);
   const finishConfirmed = () => {
     if (aiSize == null) return;
     setCameraMatched(true);
@@ -467,14 +478,58 @@ export function SizingModal({ onClose, onComplete }: Props) {
   const onPaired = useCallback((done: OneHandSession) => {
     setOhSession(done);
     const view = sizeRows(done);
-    const first = view?.rows.find((row) => row.bestFit) ?? view?.rows.find((row) => row.size != null);
+    // a new measurement: the little finger is selected first (the first finger in the list), or the first one with a size
+    const first = view?.rows.find((row) => row.finger === "little" && row.size != null) ?? view?.rows.find((row) => row.size != null);
     if (view) {
       setCheckedHands((hands) => (hands.includes(view.hand) ? hands : [...hands, view.hand]));
-      // keep the finger the customer chose when we have a size for it, otherwise suggest the best fit
-      setOhFinger((prev) => (view.rows.some((row) => row.finger === prev && row.size != null) ? prev : first?.finger ?? prev));
+      setOhFinger((prev) => first?.finger ?? prev);
     }
     setScreen("sizes");
   }, []);
+
+  const [retakeKey, setRetakeKey] = useState(0);
+  // the toast under a retake disappears by itself
+  useEffect(() => {
+    if (!retakeNote) return;
+    const timer = setTimeout(() => setRetakeNote(null), 5000);
+    return () => clearTimeout(timer);
+  }, [retakeNote]);
+
+  /** A new photo of the same hand: it replaces the camera size only when the size is different. */
+  const applyRetake = (done: OneHandSession, finger?: FingerKey) => {
+    setRetakeOpen(false);
+    setRetakeKey((n) => n + 1);
+    const view = sizeRows(done);
+    const wanted = finger ?? ohFinger;
+    const row = view?.rows.find((item) => item.finger === wanted);
+    const beforeHand = ohSession ? sizeRows(ohSession)?.hand : undefined;
+    const otherHand = view && beforeHand && view.hand !== beforeHand ? `You measured your ${beforeHand} hand before; this photo is your ${view.hand} hand. ` : "";
+    if (!view || !row || row.size == null) {
+      setRetakeNote(`${otherHand}We couldn't size your finger from the new photo. Your previous size is kept.`);
+      return;
+    }
+    const also = row.between ? (row.between[0] === row.size ? row.between[1] : row.between[0]) : null;
+    const same = row.size === aiSize && (also ?? null) === (aiAlso ?? null);
+    if (same) {
+      setRetakeNote(`${otherHand}New photo, same size. Nothing changed.`);
+      return;
+    }
+    setOhSession(done);
+    setOhFinger(wanted);
+    setAiSize(row.size);
+    setAiAlso(also);
+    const saved: CameraSize = { finger: wanted, hand: view.hand, gender, size: row.size, also, display: row.display, at: Date.now() };
+    setCameraSize(saved);
+    try {
+      window.localStorage.setItem(CAMERA_STORE_KEY, JSON.stringify(saved));
+    } catch {
+      /* storage unavailable: the size still travels with the outcome */
+    }
+    setComfortFingers(view.rows.filter((item) => !row.between && item.size === row.size && item.finger !== "thumb").map((item) => item.label.replace(" finger", "").toLowerCase()));
+    setPicks([{ hand: view.hand, finger: wanted === "little" ? "pinky" : wanted }]);
+    setPicked(null);
+    setRetakeNote(`${otherHand}New size from your new photo: ${row.display}.`);
+  };
 
   const confirmSize = (sessionArg?: OneHandSession, fingerArg?: FingerKey) => {
     const sess = sessionArg ?? ohSession;
@@ -485,15 +540,18 @@ export function SizingModal({ onClose, onComplete }: Props) {
     // A finger without a size can still continue: the methods table then starts with no camera size.
     if (row.size == null) {
       setAiSize(null);
+      setAiAlso(null);
       setCameraSize(null);
       setComfortFingers([]);
     } else {
       setAiSize(row.size);
+      setAiAlso(row.between ? (row.between[0] === row.size ? row.between[1] : row.between[0]) : null);
       const saved: CameraSize = {
         finger: chosen,
         hand: view.hand,
         gender,
         size: row.size,
+        also: row.between ? (row.between[0] === row.size ? row.between[1] : row.between[0]) : null,
         display: row.display,
         at: Date.now(),
       };
@@ -505,7 +563,7 @@ export function SizingModal({ onClose, onComplete }: Props) {
       }
       setComfortFingers(
         view.rows
-          .filter((item) => item.size === row.size && item.finger !== "thumb")
+          .filter((item) => !row.between && item.size === row.size && item.finger !== "thumb")
           .map((item) => item.label.replace(" finger", "").toLowerCase()),
       );
     }
@@ -523,15 +581,15 @@ export function SizingModal({ onClose, onComplete }: Props) {
   let footer: ReactNode = null;
 
   if (screen === "gender") {
-    body = <GenderStep gender={gender} onGender={setGender} wear={wear} onWear={setWear} />;
+    body = <GenderStep gender={gender} onGender={setGender} />;
     footer = (
       <div className="velia-f-row center">
         <Pill
-          disabled={!gender || !wear}
+          disabled={!gender}
           onClick={() => {
-            if (!gender || !wear) return;
-            setOneHand(wear.hand);
-            setOhFinger(wear.finger);
+            if (!gender) return;
+            setOneHand("auto");
+            setOhFinger("little");
             setCheckedHands([]);
             setPaired(false);
             setResume(false);
@@ -554,7 +612,7 @@ export function SizingModal({ onClose, onComplete }: Props) {
         hand={oneHand}
         resume={resume}
         reopenId={reopen && ohSession ? ohSession.id : undefined}
-        initialFinger={ohFinger}
+        initialFinger={reopen ? ohFinger : undefined}
         onRestart={() => {
           setOhSession(null);
           setReopen(false);
@@ -568,7 +626,8 @@ export function SizingModal({ onClose, onComplete }: Props) {
             setOhSession(done);
             setOhFinger(finger);
             setReopen(false);
-            setCheckedHands((hands) => (hands.includes(oneHand) ? hands : [...hands, oneHand]));
+            const doneHand = sizeRows(done)?.hand;
+            if (doneHand) setCheckedHands((hands) => (hands.includes(doneHand) ? hands : [...hands, doneHand]));
             confirmSize(done, finger);
           } else onPaired(done);
         }}
@@ -596,14 +655,16 @@ export function SizingModal({ onClose, onComplete }: Props) {
         session={ohSession}
         selected={ohFinger}
         onSelect={setOhFinger}
-        wish={wear}
         onRetake={() => {
-          // try the other hand: gender page again with the other hand and the same finger pre-selected, then the QR code
-          const other: HandSide = oneHand === "left" ? "right" : "left";
-          setWear({ hand: other, finger: wear?.finger ?? ohFinger });
+          // try the other hand: straight to a new QR code, asking for the other hand
+          const shown = sizeRows(ohSession)?.hand ?? (oneHand === "auto" ? "right" : oneHand);
+          setOneHand(shown === "left" ? "right" : "left");
           setOhSession(null);
           setPaired(false);
-          setScreen("gender");
+          setResume(false);
+          setReopen(false);
+          setPairKey((n) => n + 1);
+          setScreen("pair");
         }}
       />
     );
@@ -637,7 +698,7 @@ export function SizingModal({ onClose, onComplete }: Props) {
             </h1>
           ) : pickMode && confirmed ? (
             <h1 className="velia-h1 oh-long">
-              Your measurement matches your photo: <span style={{ color: "var(--blue)" }}>size {aiSize}</span> it is. You can finish now, or{" "}
+              Your measurement matches your photo: <span style={{ color: "var(--blue)" }}>size {aiText}</span> it is. You can finish now, or{" "}
               <span style={{ color: "var(--blue)" }}>double check with another method.</span>
             </h1>
           ) : pickMode && readings.length > 0 ? (
@@ -646,7 +707,7 @@ export function SizingModal({ onClose, onComplete }: Props) {
               <div className="oh-diff" aria-label="Sizes found">
                 <div className="oh-tile photo">
                   <i>Your photo</i>
-                  <b>Size {aiSize}</b>
+                  <b>Size {aiText}</b>
                 </div>
                 <span className="oh-ne" aria-hidden>≠</span>
                 {readings.map((r) => (
@@ -663,7 +724,7 @@ export function SizingModal({ onClose, onComplete }: Props) {
           ) : pickMode ? (
             <>
               <h1 className="velia-h1 oh-long">
-                Your recommended <span style={{ color: "var(--blue)" }}>Velia size is {aiSize}</span>.
+                Your recommended <span style={{ color: "var(--blue)" }}>Velia size is {aiText}</span>.
                 {comfortFingers.length > 0 && (
                   <>
                     {" "}It should feel comfortable on your {comfortFingers.join(" and ")} {comfortFingers.length > 1 ? "fingers" : "finger"}.
@@ -776,6 +837,11 @@ export function SizingModal({ onClose, onComplete }: Props) {
             <div style={{ minWidth: 120, textAlign: "center" }}>
               <p className="velia-desc" style={{ margin: 0 }}>Millimetres</p>
               <p className="velia-h1" style={{ fontSize: 56, lineHeight: 1, marginTop: 8 }}>{knownMm.toFixed(1)}</p>
+              {(() => {
+                const r = readingFromCirc("known", knownMm);
+                const text = r.tooLarge ? "Larger than our sizes" : r.belowChart ? "Smaller than our sizes" : r.us != null ? `US ${r.us}` : null;
+                return text ? <p className="velia-desc" style={{ margin: "10px 0 0", fontSize: 18, color: "#0a0a0a" }}>{text}</p> : null;
+              })()}
             </div>
             <button type="button" aria-label="Larger" className="pill light" style={{ width: 40, padding: 0 }} onClick={() => setKnownMm((v) => Math.min(80, +(v + 0.1).toFixed(1)))}>+</button>
           </div>
@@ -987,46 +1053,152 @@ export function SizingModal({ onClose, onComplete }: Props) {
   }
 
   if (screen === "result") {
+    // the photo gives one size, or two when the finger sits between sizes (lo < hi)
+    const camRaw = aiSize != null ? { lo: aiAlso != null ? Math.min(aiSize, aiAlso) : aiSize, hi: aiAlso != null ? Math.max(aiSize, aiAlso) : aiSize, two: aiAlso != null } : null;
+    // once another method settles which of the two sizes it is, the other size is removed from the camera rows
+    let settled: number | null = null;
+    if (camRaw?.two) {
+      for (const id of ["known", "kit", "ring", "strip"] as const) {
+        const reading = readings.find((item) => item.id === id);
+        const x = reading && reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
+        if (x == null) continue;
+        if (x === camRaw.lo) settled = camRaw.lo;
+        else if (x === camRaw.hi || (x > camRaw.lo && x < camRaw.hi)) settled = camRaw.hi;
+        if (settled != null) break;
+      }
+    }
+    const cam = camRaw?.two && settled != null ? { lo: settled, hi: settled, two: false } : camRaw;
+    // when the photo gives two sizes the camera is shown as two rows (tight / comfortable)
+    const tableRows = TABLE_ROWS.flatMap((row) =>
+      row.id === "camera" && cam?.two
+        ? [
+            { id: "cameraLo" as RowId, title: "Camera · tight", sub: "Your photo", sure: false },
+            { id: "camera" as RowId, title: "Camera · comfortable", sub: "Your photo", sure: false },
+          ]
+        : [row],
+    );
     const sizeOf = (id: RowId): number | null | undefined => {
-      if (id === "camera") return aiSize;
+      if (id === "cameraLo") return cam ? cam.lo : null;
+      if (id === "camera") return cam ? cam.hi : null;
       const reading = readings.find((item) => item.id === id);
       if (!reading) return undefined;
       return reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
     };
-    const firstSized = TABLE_ROWS.find((row) => sizeOf(row.id) != null)?.id ?? null;
-    const selId: RowId | null = picked && sizeOf(picked) != null ? picked : firstSized;
-    const selRow = TABLE_ROWS.find((row) => row.id === selId) ?? null;
-    const selSize = selId ? (sizeOf(selId) as number) : null;
-    const sizes = new Set(TABLE_ROWS.map((row) => sizeOf(row.id)).filter((v): v is number => v != null));
+    const firstSized = tableRows.find((row) => sizeOf(row.id) != null)?.id ?? null;
+    const selId: RowId | null = picked && tableRows.some((row) => row.id === picked) && sizeOf(picked) != null ? picked : firstSized;
+    const selRow = tableRows.find((row) => row.id === selId) ?? null;
+    const camSel = selId === "camera" || selId === "cameraLo";
+    const camChosen = picked === "camera" || picked === "cameraLo";
+    const enteredKit = readings.find((item) => item.id === "kit")?.enteredUs ?? null;
+    const rowSize = selId ? (sizeOf(selId) as number) : null;
     const anyTried = readings.length > 0;
     const selReading = readings.find((item) => item.id === selId);
     const selColor = selReading?.color ?? "green";
-    const loose = selColor === "red";
-    const snug = selColor === "black";
-    const sizedRows = TABLE_ROWS.filter((row) => sizeOf(row.id) != null);
-    const agree = sizedRows.filter((row) => sizeOf(row.id) === selSize).length;
+
+    // what we tell the customer, from the photo size(s) and the size of the selected method
+    const retakeHint = "Pick another method to make sure about your size, or retake the photo of your finger.";
+    let finalSize: number | null = rowSize;
+    let big: string = rowSize != null ? String(rowSize) : "–";
+    let fit: string | null = null;
+    let note: string | null = null;
+    let verdictLoose = false;
+    let mismatch = false;
+    if (camSel && cam?.two) {
+      if (!camChosen) {
+        big = `${cam.lo} or ${cam.hi}`;
+        finalSize = cam.hi;
+        fit = `${cam.lo} for a tight fit, ${cam.hi} for a comfortable fit.`;
+        note = `For a comfortable and slightly loose fit that's 100% accurate, take ${cam.hi}. To make sure, try another method.`;
+      } else if (selId === "cameraLo") {
+        big = String(cam.lo);
+        finalSize = cam.lo;
+        fit = `${cam.lo} will feel tight.`;
+        note = `For a comfortable, slightly loose fit, pick ${cam.hi}. To make sure, try another method.`;
+      } else {
+        big = String(cam.hi);
+        finalSize = cam.hi;
+        fit = `${cam.hi} should feel comfortable, a little loose.`;
+        note = "To make sure, press Back and add another method.";
+      }
+    } else if (selId && !camSel && camRaw && rowSize != null) {
+      if (camRaw.two) {
+        if (rowSize === camRaw.hi || rowSize === camRaw.lo) {
+          finalSize = rowSize;
+          fit = `${rowSize} should be comfortable.`;
+        } else if (rowSize > camRaw.lo && rowSize < camRaw.hi) {
+          finalSize = camRaw.hi;
+          fit = `${camRaw.hi} should be loose and comfortable.`;
+          verdictLoose = true;
+        } else mismatch = true;
+      } else if (rowSize === camRaw.lo) {
+        fit = `Your perfect size is ${rowSize}.`;
+      } else mismatch = true;
+      if (mismatch) {
+        fit = "Your sizes don't match yet.";
+        note = retakeHint;
+      }
+      if (finalSize != null) big = String(finalSize);
+    }
+    const selSize = finalSize;
+    const sizes = new Set(tableRows.map((row) => sizeOf(row.id)).filter((v): v is number => v != null));
+    const loose = verdictLoose || (fit == null && selColor === "red");
+    const snug = fit == null && selColor === "black";
+    const sizedRows = tableRows.filter((row) => sizeOf(row.id) != null);
+    const agree = sizedRows.filter((row) => sizeOf(row.id) === rowSize).length;
     const why: Record<RowId, string> = {
+      cameraLo: "Photo estimate, can be inaccurate. To confirm, press Back and add another method.",
       known: "Jeweler sizing is the most accurate. If you are sure, press Done.",
       kit: "A real sizer on your finger is highly reliable. If you are sure, press Done.",
       camera: "Photo estimate, can be inaccurate. To confirm, press Back and add another method.",
       ring: "Ring match can be inaccurate. To confirm, press Back and add a jeweler or kit size.",
       strip: "Paper strip can be inaccurate. To confirm, press Back and add a jeweler or kit size.",
     };
-    const scaleAt = loose ? 2 : snug ? 0 : 1;
+    // where each method's size sits on the fit scale: the photo's size(s) are the reference
+    const SCALE_COMFORT = 33.7;
+    const STEP = 9;
+    const clampPos = (v: number) => Math.min(64, Math.max(3, v));
+    const refSize = cam && !cam.two ? cam.lo : (sizedRows[0] ? (sizeOf(sizedRows[0].id) as number) : null);
+    const scalePos = (x: number): number => {
+      if (cam?.two) {
+        if (x <= cam.lo) return clampPos(17 - (cam.lo - x) * STEP);
+        if (x >= cam.hi) return clampPos(50 + (x - cam.hi) * STEP);
+        return 17 + ((x - cam.lo) / (cam.hi - cam.lo)) * 33;
+      }
+      return refSize == null ? SCALE_COMFORT : clampPos(SCALE_COMFORT + (x - refSize) * STEP);
+    };
+    const pinMap = new Map<number, { sizes: Set<number>; on: boolean }>();
+    for (const row of sizedRows) {
+      const x = sizeOf(row.id) as number;
+      const at = Math.round(scalePos(x) * 10) / 10;
+      const pin = pinMap.get(at) ?? { sizes: new Set<number>(), on: false };
+      pin.sizes.add(x);
+      if (row.id === selId) pin.on = true;
+      pinMap.set(at, pin);
+    }
+    const pins = [...pinMap.entries()].map(([at, pin]) => ({ at, text: `US ${[...pin.sizes].sort((a, b) => a - b).join(" · ")}`, on: pin.on }));
+    // the kit row shows the size the customer entered (the sizer of the other brand); the Velia size used for the result is unchanged
+    const sizeText = (id: RowId, size: number | null | undefined) => (id === "kit" && enteredKit != null ? `US ${enteredKit}` : `US ${size}`);
     body = (
       <div className="velia-page">
         <div className={`velia-result vt-result ${loose ? "" : "fg"}`}>
           <div className="velia-res">
             <p className="cap">Your Velia size</p>
-            <p className="big">{selSize ?? "–"}</p>
-            <p className="fit">{loose ? "Should feel a little loose. That works." : snug ? "Should feel snug." : "Should feel comfortable."}</p>
+            <p className={`big ${big.length > 3 ? "two" : ""}`}>{big}</p>
+            <p className="fit">
+              {fit ?? (loose ? "Should feel a little loose. That works." : snug ? "Should feel snug." : "Should feel comfortable.")}
+              {camSel && cam?.two && (
+                <button type="button" className="vt-info" aria-label="How to be accurate" onClick={() => setInfoOpen(true)}>
+                  i
+                </button>
+              )}
+            </p>
             <p className="meta">
               {fingerLabel.charAt(0).toUpperCase() + fingerLabel.slice(1)}
               {"・"}
               {selRow ? `${selRow.title}・${agree} of ${sizedRows.length} methods agree` : "No size yet"}
             </p>
           </div>
-          {selRow && <p className={`vt-note ${selRow.sure ? "sure" : "risk"} vt-why`}>{why[selRow.id]}</p>}
+          {selRow && <p className={`vt-note ${selRow.sure && !mismatch ? "sure" : "risk"} vt-why`}>{note ?? why[selRow.id]}</p>}
           {!selRow && anyTried && <p className="vt-note risk vt-why">No size available from these methods. Press Back to try another.</p>}
         <div className="vt vt-compact">
           <div className="vt-table" role="radiogroup" aria-label="Method">
@@ -1036,15 +1208,10 @@ export function SizingModal({ onClose, onComplete }: Props) {
               <span>How sure</span>
               <span />
             </div>
-            {TABLE_ROWS.filter((row) => sizeOf(row.id) !== undefined).map((row) => {
+            {tableRows.filter((row) => sizeOf(row.id) !== undefined).map((row) => {
               const size = sizeOf(row.id);
               const on = row.id === selId;
               const canPick = size != null;
-              const action = () => {
-                if (row.id === "camera") {
-                  if (ohSession) setScreen("sizes");
-                } else openMethod(row.id, "result");
-              };
               return (
                 <div
                   key={row.id}
@@ -1052,7 +1219,7 @@ export function SizingModal({ onClose, onComplete }: Props) {
                   aria-checked={on}
                   aria-disabled={!canPick}
                   tabIndex={0}
-                  className={`vt-row ${on ? "on" : ""} ${canPick ? "" : "none"}`}
+                  className={`vt-row ${row.id === "camera" || row.id === "cameraLo" ? "cam" : ""} ${on ? "on" : ""} ${canPick ? "" : "none"}`}
                   onClick={() => canPick && setPicked(row.id)}
                   onKeyDown={(event) => {
                     if (canPick && (event.key === "Enter" || event.key === " ")) {
@@ -1071,40 +1238,74 @@ export function SizingModal({ onClose, onComplete }: Props) {
                   ) : size === null ? (
                     <span className="vt-size dim">No size</span>
                   ) : (
-                    <span className="vt-size">US {size}</span>
+                    <span className="vt-size">{sizeText(row.id, size)}</span>
                   )}
                   {size != null ? (
-                    <span className={`vt-conf ${row.sure ? "sure" : "risk"}`}>{row.sure ? "Very sure" : "Can be a mistake"}</span>
+                    <span className={`vt-conf ${row.sure ? "sure" : "risk"}`}>{row.sure ? "Very sure" : "Digital estimate"}</span>
                   ) : (
                     <span />
                   )}
-                  <button
-                    type="button"
-                    className="vt-act"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      action();
-                    }}
-                    aria-label={`${size === undefined ? "Try" : "Edit"} ${row.title}`}
-                  >
-                    {row.id === "camera" ? "Change" : size === undefined ? "Try" : "Edit"}
-                  </button>
+                  {row.id === "camera" && cam?.two ? (
+                    <span />
+                  ) : row.id === "camera" || row.id === "cameraLo" ? (
+                    <span className="vt-acts">
+                      <button
+                        type="button"
+                        className="vt-act"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setRetakeNote(null);
+                          setRetakeOpen(true);
+                        }}
+                        aria-label="Retake the photo of your finger"
+                      >
+                        Retake
+                      </button>
+                      <button
+                        type="button"
+                        className="vt-act"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (ohSession) setScreen("sizes");
+                        }}
+                        aria-label="Change finger"
+                      >
+                        Change finger
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="vt-act"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openMethod(row.id as MethodId, "result");
+                      }}
+                      aria-label={`${size === undefined ? "Try" : "Edit"} ${row.title}`}
+                    >
+                      {size === undefined ? "Try" : "Edit"}
+                    </button>
+                  )}
                 </div>
               );
             })}
           </div>
         </div>
-          <div className="velia-scale" aria-hidden style={{ marginTop: 20 }}>
+          <div className={`velia-scale ${pins.length ? "has-pins" : ""}`} style={{ marginTop: 20 }}>
             <div className="ln ok" />
             <div className="ln bad" />
-            <div className="halo" style={{ left: `${scaleMarks[scaleAt].at}%` }} />
+            {pins.map((pin) => (
+              <div key={pin.at} className={`pin ${pin.on ? "on" : ""}`} style={{ left: `${pin.at}%` }}>
+                <span>{pin.text}</span>
+              </div>
+            ))}
             {scaleMarks.map((mark, index) => (
               <div key={mark.label} className={`dot ${index === 3 ? "off" : ""}`} style={{ left: `${mark.at}%` }} />
             ))}
             {scaleMarks.map((mark, index) => (
               <div
                 key={`lb-${mark.label}`}
-                className={`lb ${index === 0 ? "first" : ""} ${index === 3 ? "last" : ""} ${index === scaleAt ? "me" : ""}`}
+                className={`lb ${index === 0 ? "first" : ""} ${index === 3 ? "last" : ""}`}
                 style={{ left: `${mark.at}%` }}
               >
                 {mark.label}
@@ -1224,6 +1425,54 @@ export function SizingModal({ onClose, onComplete }: Props) {
               </Pill>
             </div>
           </div>
+        </div>
+      )}
+      {infoOpen && (
+        <div className="velia-retake" role="dialog" aria-modal="true" aria-label="How to be accurate" onClick={() => setInfoOpen(false)}>
+          <div className="velia-retake-card velia-info" onClick={(event) => event.stopPropagation()}>
+            <button type="button" className="velia-retake-x" aria-label="Close" onClick={() => setInfoOpen(false)}>
+              ×
+            </button>
+            <h2>How Velia stays accurate</h2>
+            <p>The same care goes into your size. To be sure of it, add another method.</p>
+            <ol>
+              {WHY_VELIA.map(([head, body]) => (
+                <li key={head}>
+                  <b>{head}</b>
+                  <span>{body}</span>
+                </li>
+              ))}
+            </ol>
+            <a className="velia-info-more" href={WHY_VELIA_URL} target="_blank" rel="noopener noreferrer">
+              More information
+            </a>
+            <button type="button" className="velia-info-ok" onClick={() => setInfoOpen(false)}>
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
+      {retakeOpen && gender && ohSession && (
+        <div className="velia-retake" role="dialog" aria-modal="true" aria-label="Retake the photo of your finger">
+          <div className="velia-retake-card">
+            <button type="button" className="velia-retake-x" aria-label="Close" onClick={() => setRetakeOpen(false)}>
+              ×
+            </button>
+            <OneHandPair
+              key={`retake-${retakeKey}`}
+              gender={gender}
+              hand={sizeRows(ohSession)?.hand ?? "auto"}
+              initialFinger={ohFinger}
+              previous={aiText ? { finger: ohFinger, display: aiText, hand: sizeRows(ohSession)?.hand } : undefined}
+              onConnectedChange={() => {}}
+              onComplete={(done, finger) => applyRetake(done, finger)}
+            />
+          </div>
+        </div>
+      )}
+      {retakeNote && !retakeOpen && (
+        <div className="velia-toast" role="status">
+          {retakeNote}
         </div>
       )}
     </>

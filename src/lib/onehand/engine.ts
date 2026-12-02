@@ -21,7 +21,7 @@ export type OneHandSession = {
   id: string;
   complete: boolean;
   completed: string[];
-  next: { key: string; side: HandSide; surface: string } | null;
+  next: { key: string; side: HandSide | "auto"; surface: string } | null;
   sizes: Record<HandSide, Record<FingerKey, FingerSize> | null> | null;
   processing: boolean;
   error: string | null;
@@ -104,7 +104,8 @@ export async function fetchJSON<T>(
   }
 }
 
-export const createSession = (hand: HandSide, gender: Gender) =>
+/** "auto": no hand chosen, the photo tells which hand it is. */
+export const createSession = (hand: HandSide | "auto", gender: Gender) =>
   fetchJSON<OneHandSession>(
     "/api/session",
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "onehand", hand, gender }) },
@@ -332,6 +333,8 @@ export type SizeRow = {
   size: number | null;
   /** big text: "6", or "–" when we have no size */
   display: string;
+  /** the second size when the finger sits between two sizes (smaller first) */
+  between: [number, number] | null;
   note: string;
   bestFit: boolean;
   outOfRange: boolean;
@@ -365,12 +368,17 @@ export function sizeRows(session: OneHandSession): { hand: HandSide; rows: SizeR
             : r?.status === "not-measured"
               ? "Not measured."
               : "Outside sizes 6 to 12.";
-    } else if (r.also) note = `Between ${r.size} and ${r.also}. Should feel comfortable.`;
+    } else if (r.also != null) {
+      const lo = Math.min(r.size, r.also);
+      const hi = Math.max(r.size, r.also);
+      note = `Your size is ${lo} if you want it tight. For a comfortable and slightly loose fit that's 100% accurate, take ${hi}. To make sure, try another method.`;
+    }
     return {
       finger,
       label: FINGER_LABEL[finger],
       size: r?.size ?? null,
-      display: r?.size != null ? String(r.size) : "–",
+      display: r?.size != null ? (r.also != null ? `${Math.min(r.size, r.also)} or ${Math.max(r.size, r.also)}` : String(r.size)) : "–",
+      between: r?.size != null && r.also != null ? [Math.min(r.size, r.also), Math.max(r.size, r.also)] : null,
       note,
       bestFit: finger !== "thumb" && r?.size != null && r.size === top,
       outOfRange,

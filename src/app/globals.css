@@ -717,7 +717,7 @@ html:has(.velia-pdp) main {
 .velia-opt:disabled { opacity: .45; cursor: default; }
 .velia-rrow { display: flex; gap: 14px; align-items: center; }
 .velia-rrow .t { font-size: 14px; line-height: 18px; font-weight: 500; }
-.velia-know-extra { display: flex; flex-direction: column; gap: 16px; }
+.velia-know-extra { display: flex; flex-direction: column; gap: 22px; }
 .velia-chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .velia-chip {
   height: 40px; min-width: 72px; flex: 1; border-radius: 20px; background: #fff;
@@ -1417,3 +1417,26 @@ html:has(.velia-pdp) main {
 /* method cards: one photo each (public/velia/pick-*.png) */
 .velia-pick-art img.art { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; transform: none; left: 0; top: 0; }
 .velia-pick-art.kit img.art { object-fit: cover; }
+
+.oh-size.two { font-size: 24px; letter-spacing: -.5px; white-space: nowrap; }
+
+/* "Find your size online" card (Figma Website 2.0, 1286:3624): white 86 px card, 70 px icon tile, title + caption, arrow */
+.velia-find { display: flex; align-items: center; gap: 24px; width: 100%; height: 86px; padding: 0 21px 0 8px; border: 0; border-radius: 28px; background: #fff; text-align: left; cursor: pointer; font: inherit; color: #000; }
+.velia-find .ico { width: 70px; height: 70px; flex: none; border-radius: 20px; background: #f3f3f3; display: flex; align-items: center; justify-content: center; }
+.velia-find .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.velia-find .tx b { font-size: 14px; line-height: 18px; font-weight: 500; color: #000; }
+.velia-find .tx span { font-size: 12px; line-height: 16px; font-weight: 400; color: rgba(0, 0, 0, .5); }
+.velia-find .arr { width: 24px; height: 24px; flex: none; }
+.velia-find:hover { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+.velia-card-kit { min-height: 86px; }
+.velia-find .arr { transform: rotate(180deg); }
+.oh-retake-msg { font-weight: 500; color: #121212; margin-top: 4px; }
+
+.oh-hand-tag { margin: -6px 0 14px; font-size: 14px; line-height: 20px; color: #6b6f73; }
+.ohr-tag { position: absolute; left: 0; top: 96px; width: 393px; margin: 0; text-align: center; }
+
+.velia-scale .pin { position: absolute; top: 11px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: #0a0a0a; z-index: 2; }
+.velia-scale .pin span { position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); padding: 3px 9px; border-radius: 12px; background: #f3f3f3; color: #0a0a0a; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; }
+.velia-scale .pin.on { background: #005cff; }
+.velia-scale .pin.on span { background: #005cff; color: #fff; }
+.velia-result.vt-result .velia-scale.has-pins { margin-top: 34px !important; }

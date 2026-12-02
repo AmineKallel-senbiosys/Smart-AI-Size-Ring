@@ -1,25 +1,14 @@
 "use client";
 
-import { HandPicker, type WearTarget } from "@/components/onehand/HandPicker";
-import { FINGER_LABEL, type Gender } from "@/lib/onehand/engine";
+import type { Gender } from "@/lib/onehand/engine";
 
 const GENDERS: { id: Gender; label: string }[] = [
   { id: "female", label: "Female" },
   { id: "male", label: "Male" },
 ];
 
-/** One page: gender (tunes the measurement) and where the customer will wear their Velia (picks the hand to measure). */
-export function GenderStep({
-  gender,
-  onGender,
-  wear,
-  onWear,
-}: {
-  gender: Gender | null;
-  onGender: (gender: Gender) => void;
-  wear: WearTarget | null;
-  onWear: (target: WearTarget) => void;
-}) {
+/** One question: gender (tunes the measurement). The hand is detected from the photo, so it is not asked. */
+export function GenderStep({ gender, onGender }: { gender: Gender | null; onGender: (gender: Gender) => void }) {
   return (
     <div className="velia-page">
       <div className="velia-head">
@@ -46,18 +35,6 @@ export function GenderStep({
           );
         })}
       </div>
-      <p className="hp-q">Where will you wear your Velia?</p>
-      <p className="hp-sub">Tap a finger to try the ring on. We&apos;ll measure that hand.</p>
-      <HandPicker value={wear} gender={gender} onChange={onWear} />
-      <p className="hp-pick" aria-live="polite">
-        {wear ? (
-          <>
-            <b>{wear.hand === "left" ? "Left" : "Right"} hand</b> · {FINGER_LABEL[wear.finger]}
-          </>
-        ) : (
-          " "
-        )}
-      </p>
     </div>
   );
 }
