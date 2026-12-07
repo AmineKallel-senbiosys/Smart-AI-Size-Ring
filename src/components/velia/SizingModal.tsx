@@ -53,6 +53,19 @@ const PICK_CARDS: { id: MethodId; title: string; sub: string }[] = [
 ];
 
 /** Text of the (i) pop-up on the result screen (from https://veliaring.com/pages/why-velia, in short). */
+/** the fit bar runs from US 6 to US 12 in millimetres (same limits for men and women) */
+const SCALE_TICKS = [
+  { label: "US 6", mm: 52.64 },
+  { label: "US 8", mm: 57.62 },
+  { label: "US 10", mm: 63.86 },
+  { label: "US 12", mm: 69.23 },
+] as const;
+const SCALE_PAD = 6;
+/** the fit bar on the result screen is switched off for now: set to true to bring it back */
+const SHOW_FIT_BAR = false;
+/** inner circumference of each size of the sizing kit, in millimetres */
+const KIT_MM: Record<number, number> = { 5: 49.5, 6: 52, 7: 54.7, 8: 57.2, 9: 59.7, 10: 62.3, 11: 64.9, 12: 67.7, 13: 70.1, 14: 71.2 };
+
 const WHY_VELIA_URL = "https://veliaring.com/pages/why-velia";
 const WHY_VELIA: [string, string][] = [
   ["Miniature PPG module", "Velia builds its own light sensor module, so advanced sensing fits in a very slim ring."],
@@ -236,9 +249,11 @@ function StripRuler({
 type Props = {
   onClose: () => void;
   onComplete: (outcome: Outcome) => void;
+  /** /test: the flow ends on the Recommended size page (no confirmation methods) */
+  test?: boolean;
 };
 
-export function SizingModal({ onClose, onComplete }: Props) {
+export function SizingModal({ onClose, onComplete, test = false }: Props) {
   const [screen, setScreen] = useState<Screen>("gender");
   const [gender, setGender] = useState<Gender | null>(null);
   // "auto": the photo tells which hand it is; a real side is only set to ask for the other hand
@@ -451,12 +466,6 @@ export function SizingModal({ onClose, onComplete }: Props) {
   const resultLoose = Boolean(
     result && !cameraMatched && readings.some((reading) => reading.color === "red") && !readings.some((reading) => reading.color === "green"),
   );
-  const scaleMarks = [
-    { label: "Snug", at: 0.92 },
-    { label: "Comfortable", at: 33.7 },
-    { label: "A bit loose", at: 67.4 },
-    { label: "Slips off", at: 100 },
-  ] as const;
   const scaleMe = resultLoose ? 2 : 1;
 
   const cardHeightPx = DEFAULT_CARD_HEIGHT_CSS_PX * calScale;
@@ -608,6 +617,7 @@ export function SizingModal({ onClose, onComplete }: Props) {
     body = (
       <OneHandPair
         key={`${pairKey}-${reopen ? "reopen" : "new"}`}
+        test={test}
         gender={gender}
         hand={oneHand}
         resume={resume}
@@ -653,6 +663,7 @@ export function SizingModal({ onClose, onComplete }: Props) {
     body = (
       <OneHandSizes
         session={ohSession}
+        test={test}
         selected={ohFinger}
         onSelect={setOhFinger}
         onRetake={() => {
@@ -682,7 +693,7 @@ export function SizingModal({ onClose, onComplete }: Props) {
         >
           Back
         </Pill>
-        <Pill onClick={() => confirmSize()}>Continue</Pill>
+        {!test && <Pill onClick={() => confirmSize()}>Continue</Pill>}
       </div>
     );
   }
@@ -1153,29 +1164,51 @@ export function SizingModal({ onClose, onComplete }: Props) {
       ring: "Ring match can be inaccurate. To confirm, press Back and add a jeweler or kit size.",
       strip: "Paper strip can be inaccurate. To confirm, press Back and add a jeweler or kit size.",
     };
-    // where each method's size sits on the fit scale: the photo's size(s) are the reference
-    const SCALE_COMFORT = 33.7;
-    const STEP = 9;
-    const clampPos = (v: number) => Math.min(64, Math.max(3, v));
-    const refSize = cam && !cam.two ? cam.lo : (sizedRows[0] ? (sizeOf(sizedRows[0].id) as number) : null);
-    const scalePos = (x: number): number => {
-      if (cam?.two) {
-        if (x <= cam.lo) return clampPos(17 - (cam.lo - x) * STEP);
-        if (x >= cam.hi) return clampPos(50 + (x - cam.hi) * STEP);
-        return 17 + ((x - cam.lo) / (cam.hi - cam.lo)) * 33;
+    // the bar is a millimetre axis from US 6 to US 12; every method sits at its own measurement
+    const mmOf = (id: RowId, size: number): number | null => {
+      if (id === "known" || id === "ring" || id === "strip") {
+        const c = readings.find((item) => item.id === id)?.circMm;
+        if (c != null) return c;
       }
-      return refSize == null ? SCALE_COMFORT : clampPos(SCALE_COMFORT + (x - refSize) * STEP);
+      if (id === "kit") {
+        // the kit sits at the size the customer entered (the backend value can differ)
+        const entered = Number(readings.find((item) => item.id === "kit")?.enteredUs);
+        if (Number.isFinite(entered) && KIT_MM[entered] != null) return KIT_MM[entered];
+      }
+      return KIT_MM[size] ?? null;
     };
-    const pinMap = new Map<number, { sizes: Set<number>; on: boolean }>();
-    for (const row of sizedRows) {
-      const x = sizeOf(row.id) as number;
-      const at = Math.round(scalePos(x) * 10) / 10;
-      const pin = pinMap.get(at) ?? { sizes: new Set<number>(), on: false };
-      pin.sizes.add(x);
-      if (row.id === selId) pin.on = true;
-      pinMap.set(at, pin);
+    const axisPos = (mm: number) => Math.min(98, Math.max(2, SCALE_PAD + ((mm - SCALE_TICKS[0].mm) / (SCALE_TICKS[3].mm - SCALE_TICKS[0].mm)) * (100 - 2 * SCALE_PAD)));
+    const rawPins = sizedRows
+      .filter((row) => !(camRaw?.two && (row.id === "cameraLo" || row.id === "camera")))
+      .map((row) => {
+        const x = sizeOf(row.id) as number;
+        const mm = mmOf(row.id, x);
+        return mm == null ? null : { at: axisPos(mm), mm, size: x, title: row.title, on: row.id === selId };
+      })
+      .filter((v): v is { at: number; mm: number; size: number; title: string; on: boolean } => v != null)
+    // a photo that gives two sizes is one point, halfway between them
+    // (it stays there even when another method has settled which of the two sizes it is)
+    if (camRaw?.two && KIT_MM[camRaw.lo] != null && KIT_MM[camRaw.hi] != null) {
+      const mid = (KIT_MM[camRaw.lo] + KIT_MM[camRaw.hi]) / 2;
+      rawPins.push({ at: axisPos(mid), mm: mid, size: camRaw.lo, title: "Camera", on: selId === "camera" || selId === "cameraLo" });
     }
-    const pins = [...pinMap.entries()].map(([at, pin]) => ({ at, text: `US ${[...pin.sizes].sort((a, b) => a - b).join(" · ")}`, on: pin.on }));
+    rawPins.sort((u, v) => u.at - v.at);
+    const merged: { at: number; text: string; on: boolean; level: number }[] = [];
+    const levelEnd: number[] = [-100, -100, -100, -100, -100];
+    for (const pin of rawPins) {
+      // every method keeps its own point and chip, even when two measurements are almost the same
+      merged.push({ at: pin.at, text: pin.title, on: pin.on, level: 0 });
+    }
+    // chips that would overlap go one level higher
+    for (const pin of merged) {
+      const w = ((pin.text.length * 6.6 + 24) / 650) * 100;
+      const left = pin.at < 18 ? pin.at : pin.at > 82 ? pin.at - w : pin.at - w / 2;
+      let level = levelEnd.findIndex((end) => left > end + 1);
+      if (level < 0) level = levelEnd.length - 1;
+      pin.level = level;
+      levelEnd[level] = left + w;
+    }
+    const pins = merged;
     // the kit row shows the size the customer entered (the sizer of the other brand); the Velia size used for the result is unchanged
     const sizeText = (id: RowId, size: number | null | undefined) => (id === "kit" && enteredKit != null ? `US ${enteredKit}` : `US ${size}`);
     body = (
@@ -1291,27 +1324,25 @@ export function SizingModal({ onClose, onComplete }: Props) {
             })}
           </div>
         </div>
-          <div className={`velia-scale ${pins.length ? "has-pins" : ""}`} style={{ marginTop: 20 }}>
-            <div className="ln ok" />
-            <div className="ln bad" />
-            {pins.map((pin) => (
-              <div key={pin.at} className={`pin ${pin.on ? "on" : ""}`} style={{ left: `${pin.at}%` }}>
+          {SHOW_FIT_BAR && (
+          <div className={`velia-scale ${pins.length ? "has-pins pv" : ""}`} style={{ marginTop: 20, ["--pin-top" as string]: `${34 + 20 * Math.max(0, ...pins.map((pin) => pin.level))}px` }}>
+            <div className="ln all" />
+            {pins.map((pin, pinIndex) => (
+              <div key={`${pinIndex}-${pin.at}`} className={`pin lv ${pin.on ? "on" : ""} ${pin.at < 18 ? "edge-l" : pin.at > 82 ? "edge-r" : ""}`} style={{ left: `${pin.at}%`, ["--lv" as string]: pin.level }}>
                 <span>{pin.text}</span>
               </div>
             ))}
-            {scaleMarks.map((mark, index) => (
-              <div key={mark.label} className={`dot ${index === 3 ? "off" : ""}`} style={{ left: `${mark.at}%` }} />
-            ))}
-            {scaleMarks.map((mark, index) => (
-              <div
-                key={`lb-${mark.label}`}
-                className={`lb ${index === 0 ? "first" : ""} ${index === 3 ? "last" : ""}`}
-                style={{ left: `${mark.at}%` }}
-              >
-                {mark.label}
-              </div>
-            ))}
+            {SCALE_TICKS.map((tick) => {
+              const at = axisPos(tick.mm);
+              return (
+                <div key={tick.label}>
+                  <div className="dot" style={{ left: `${at}%` }} />
+                  <div className="lb" style={{ left: `${at}%` }}>{tick.label}</div>
+                </div>
+              );
+            })}
           </div>
+          )}
         </div>
       </div>
     );

@@ -138,6 +138,8 @@ const same = (a: boolean[], b: boolean[]) => a.length === b.length && a.every((v
 
 type PhoneFlowProps = {
   sessionId: string | null;
+  /** /test: the phone ends on the Recommended size page (no "Continue" to the methods) */
+  test?: boolean;
   /** used on the website itself (no QR code): called with the finished measurement */
   onDone?: (session: OneHandSession, finger: FingerKey) => void;
   /** the finger selected on the sizes page when it opens */
@@ -148,7 +150,8 @@ type PhoneFlowProps = {
   previous?: { finger: FingerKey; display: string; hand?: HandSide };
 };
 
-function PhoneFlowInner({ sessionId, onDone, initialFinger, previous }: PhoneFlowProps) {
+function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = false }: PhoneFlowProps) {
+  const [thanked, setThanked] = useState(false);
   const [phase, setPhase] = useState<Phase>(sessionId ? "loading" : "missing");
   const [session, setSession] = useState<OneHandSession | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -578,7 +581,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous }: PhoneFlo
         </div>
       );
     }
-    if (previous) {
+    if (previous && !(test && thanked)) {
       const row = view.rows.find((item) => item.finger === previous.finger);
       const now = row?.size != null ? row.display : null;
       const same = now != null && now === previous.display;
@@ -604,7 +607,8 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous }: PhoneFlo
               className="oh-p-btn"
               onClick={() => {
                 if (sessionId) publishActivity(sessionId, "done").catch(() => {});
-                if (session) onDone(session, previous.finger);
+                if (test) setThanked(true);
+                else if (session) onDone(session, previous.finger);
               }}
             >
               Continue
@@ -637,13 +641,19 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous }: PhoneFlo
                 >
                   <span className="ohr-size">{row.display}</span>
                   <span className="ohr-finger">{row.label}</span>
-                  <span className={`ohr-note ${row.outOfRange ? "warn" : ""}`}>{row.note}</span>
+                  <span className={`ohr-note ${row.outOfRange ? "warn" : ""}`}>
+                    {row.between
+                      ? `${row.between[0]} can be tight, ${row.between[1]} should be comfortable.`
+                      : row.size == null
+                        ? row.outOfRange ? "Outside our sizes." : "Not measured."
+                        : "Should feel comfortable."}
+                  </span>
                   <span className={`velia-radio ohr-radio ${on ? "on" : ""}`} aria-hidden />
                 </button>
               );
             })}
           </div>
-          {onDone ? (
+          {test ? null : onDone ? (
             <button
               type="button"
               className="ohr-btn"

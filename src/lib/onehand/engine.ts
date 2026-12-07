@@ -371,7 +371,7 @@ export function sizeRows(session: OneHandSession): { hand: HandSide; rows: SizeR
     } else if (r.also != null) {
       const lo = Math.min(r.size, r.also);
       const hi = Math.max(r.size, r.also);
-      note = `Your size is ${lo} if you want it tight. For a comfortable and slightly loose fit that's 100% accurate, take ${hi}. To make sure, try another method.`;
+      note = `Your size is ${lo} if you want it tight. For a comfortable and slightly loose fit that's 100% accurate, take ${hi}.`;
     }
     return {
       finger,

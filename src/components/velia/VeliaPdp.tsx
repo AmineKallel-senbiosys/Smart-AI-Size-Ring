@@ -17,9 +17,11 @@ type Mode = "know" | "kit";
 
 type Props = {
   openSizingOnMount?: boolean;
+  /** /test: same experience, but the sizing flow stops at "Recommended size" */
+  test?: boolean;
 };
 
-export function VeliaPdp({ openSizingOnMount = false }: Props) {
+export function VeliaPdp({ openSizingOnMount = false, test = false }: Props) {
   const [color, setColor] = useState<(typeof COLORS)[number]["id"]>("silver");
   const [mode, setMode] = useState<Mode>("know");
   const [chip, setChip] = useState<number | null>(null);
@@ -252,6 +254,7 @@ export function VeliaPdp({ openSizingOnMount = false }: Props) {
 
       {sizingOpen && (
         <SizingModal
+          test={test}
           onClose={() => setSizingOpen(false)}
           onComplete={(outcome) => {
             setSizingOpen(false);

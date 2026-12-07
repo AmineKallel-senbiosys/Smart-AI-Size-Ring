@@ -34,6 +34,13 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ["@huggingface/transformers", "sharp", "onnxruntime-node"],
   webpack: (config, { isServer }) => {
+    // The sizing service writes test photos and logs inside this project (onehand-service/data).
+    // Next's dev watcher treated every written file as a change and hot-updated the open pages (/m on the phone):
+    // that was the "auto refresh" after scanning the QR code. These folders are not part of the app, so ignore them.
+    config.watchOptions = {
+      ...config.watchOptions,
+      ignored: /(^|[\\/])(\.git|\.next|node_modules|checkpoints|outputs|Claude outputs|KB|velio|onehand-service[\\/]data)([\\/]|$)/,
+    };
     if (!isServer) {
       config.resolve.alias = {
         ...config.resolve.alias,

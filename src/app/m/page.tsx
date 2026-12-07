@@ -3,7 +3,7 @@ import { PhoneFlow } from "@/components/onehand/PhoneFlow";
 
 export const metadata: Metadata = { title: "Find your size" };
 
-type Props = { searchParams?: Promise<{ s?: string; f?: string; p?: string; h?: string }> };
+type Props = { searchParams?: Promise<{ s?: string; f?: string; p?: string; h?: string; t?: string }> };
 
 /** Phone side of the sizing flow: opened from the QR code on the desktop modal. */
 export default async function PhonePage({ searchParams }: Props) {
@@ -14,5 +14,5 @@ export default async function PhonePage({ searchParams }: Props) {
   const finger = fingers.find((item) => item === params.f);
   const display = params.p && /^\d{1,2}( or \d{1,2})?$/.test(params.p) ? params.p : null;
   const hand = params.h === "left" || params.h === "right" ? params.h : undefined;
-  return <PhoneFlow sessionId={id} previous={finger && display ? { finger, display, hand } : undefined} />;
+  return <PhoneFlow sessionId={id} test={params.t === "1"} previous={finger && display ? { finger, display, hand } : undefined} />;
 }

@@ -10,8 +10,11 @@ export function OneHandSizes({
   onSelect,
   wish,
   onRetake,
+  test = false,
 }: {
   session: OneHandSession;
+  /** /test: this is the last step, so do not point to the other methods */
+  test?: boolean;
   selected: FingerKey;
   onSelect: (finger: FingerKey) => void;
   /** the hand and finger the customer originally wanted to wear their Velia on */
@@ -41,7 +44,7 @@ export function OneHandSizes({
           <div className="oh-advice info" role="status">
             <h2>We couldn&apos;t size your {selRow.label.toLowerCase()} from the photo</h2>
             <p>
-              {selRow.note} If you want, we can check your size with other methods. Press Continue to try them.
+              {selRow.note}{test ? "" : " If you want, we can check your size with other methods. Press Continue to try them."}
             </p>
             <div className="oh-advice-actions">
               {onRetake && (

@@ -22,6 +22,7 @@ const PHASE_TEXT: Record<string, string> = {
  * when the phone has finished measuring.
  */
 export function OneHandPair({
+  test = false,
   gender,
   hand,
   onConnectedChange,
@@ -32,6 +33,8 @@ export function OneHandPair({
   onRestart,
   previous,
 }: {
+  /** /test: the phone stops at Recommended size */
+  test?: boolean;
   gender: Gender;
   /** "auto": no hand chosen, the photo tells which hand it is */
   hand: HandSide | "auto";
@@ -105,6 +108,7 @@ export function OneHandPair({
   if (phoneOpen && id) {
     return (
       <PhoneFlow
+        test={test}
         sessionId={id}
         initialFinger={initialFinger}
         previous={previous}
@@ -173,7 +177,7 @@ export function OneHandPair({
 
   const base = (process.env.NEXT_PUBLIC_PUBLIC_URL || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/$/, "");
   const local = /^https?:\/\/(localhost|127\.|\[::1\])/.test(base);
-  const url = id ? `${base}/m?s=${id}${previous ? `&f=${previous.finger}&p=${encodeURIComponent(previous.display)}${previous.hand ? `&h=${previous.hand}` : ""}` : ""}` : "";
+  const url = id ? `${base}/m?s=${id}${test ? "&t=1" : ""}${previous ? `&f=${previous.finger}&p=${encodeURIComponent(previous.display)}${previous.hand ? `&h=${previous.hand}` : ""}` : ""}` : "";
 
   return (
     <div className="oh-center">
