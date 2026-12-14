@@ -1,0 +1,10 @@
+node_modules
+.venv
+.vision-tools
+__pycache__
+data
+.env
+.env.*
+*.log
+tests
+*.bat

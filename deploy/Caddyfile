@@ -1,0 +1,7 @@
+# /etc/caddy/Caddyfile  (replace the domain; Caddy gets and renews the https certificate by itself)
+# Camera access on a phone REQUIRES https, so a real domain pointing at the VPS is mandatory.
+size.example.com {
+	encode zstd gzip
+	# only the Next.js app is public. The sizing service (4185) stays private: Next proxies /api/session and /api/inspect to it.
+	reverse_proxy 127.0.0.1:3456
+}

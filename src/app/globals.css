@@ -1360,7 +1360,7 @@ html:has(.velia-pdp) main {
 .oh-hand:has(.oh-hand-photo) { padding: 0; overflow: hidden; background: #e8eaec; }
 .oh-hand-photo-wrap { position: relative; flex: 1; align-self: stretch; width: 100%; min-height: 0; height: 100%; }
 .oh-hand-photo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
-.oh-hand-photo.fade-in { animation: oh-photo-in .35s ease both; }
+.oh-hand-photo.fade-in { animation: oh-photo-in .55s cubic-bezier(.4, 0, .2, 1) both; }
 @keyframes oh-photo-in { from { opacity: 0; } to { opacity: 1; } }
 .ohr-hand:has(.oh-hand-photo) { padding: 0; }
 .ohr-hand .oh-hand-photo { object-fit: contain; }

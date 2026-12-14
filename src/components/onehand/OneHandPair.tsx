@@ -5,7 +5,7 @@ import "./guide.css";
 import { PhoneFlow } from "@/components/onehand/PhoneFlow";
 import { QrCode } from "@/components/onehand/QrCode";
 import { useIsMobile } from "@/lib/onehand/device";
-import { PAIR_SESSION_KEY, readJson, writeJson } from "@/lib/onehand/resume";
+import { PAIR_SESSION_KEY, modeKey, readJson, writeJson } from "@/lib/onehand/resume";
 import { createSession, getSession, type FingerKey, type Gender, type HandSide, type OneHandSession } from "@/lib/onehand/engine";
 
 const ACTIVE_MS = 16000;
@@ -60,6 +60,20 @@ export function OneHandPair({
   const localRef = useRef(Boolean(reopenId));
   const started = useRef(false);
   const doneRef = useRef(false);
+  // after a reload: wait for the saved session instead of flashing the QR code
+  const [restoring, setRestoring] = useState(resume && !reopenId);
+
+  /** what the session says right now (also used once when a saved session is picked up again) */
+  const applyStatus = (next: OneHandSession) => {
+    const live = !!next.activity && Date.now() - next.activity.at < ACTIVE_MS;
+    if (live || next.processing || next.complete) setConnected(true);
+    setPhase(next.processing ? "processing" : live ? next.activity!.phase : null);
+    if (next.error) setError(next.error);
+    if (next.complete && !doneRef.current && !localRef.current) {
+      doneRef.current = true;
+      onComplete(next);
+    }
+  };
 
   useEffect(() => {
     if (started.current) return;
@@ -67,17 +81,29 @@ export function OneHandPair({
     const make = () =>
       createSession(hand, gender)
         .then((created) => {
-          writeJson(PAIR_SESSION_KEY, { id: created.id, hand, gender });
+          writeJson(modeKey(PAIR_SESSION_KEY, test), { id: created.id, hand, gender });
           setSession(created);
         })
-        .catch((e: Error) => setError(e.message));
+        .catch((e: Error) => setError(e.message))
+        .finally(() => setRestoring(false));
     if (reopenId) {
       getSession(reopenId).then(setSession).catch(make);
       return;
     }
-    const saved = resume ? readJson<{ id: string; hand: HandSide | "auto"; gender: Gender }>(PAIR_SESSION_KEY) : null;
+    const saved = resume ? readJson<{ id: string; hand: HandSide | "auto"; gender: Gender; local?: boolean }>(modeKey(PAIR_SESSION_KEY, test)) : null;
     if (saved && saved.hand === hand && saved.gender === gender) {
-      getSession(saved.id).then(setSession).catch(make);
+      getSession(saved.id)
+        .then((s) => {
+          if (saved.local) {
+            // this phone was measuring itself: go back to the phone steps
+            localRef.current = true;
+            setPhoneOpen(true);
+          }
+          setSession(s);
+          applyStatus(s);
+          setRestoring(false);
+        })
+        .catch(make);
     } else {
       make();
     }
@@ -88,22 +114,21 @@ export function OneHandPair({
     if (!id) return;
     const timer = setInterval(() => {
       getSession(id)
-        .then((next) => {
-          const live = !!next.activity && Date.now() - next.activity.at < ACTIVE_MS;
-          if (live || next.processing || next.complete) setConnected(true);
-          setPhase(next.processing ? "processing" : live ? next.activity!.phase : null);
-          if (next.error) setError(next.error);
-          if (next.complete && !doneRef.current && !localRef.current) {
-            doneRef.current = true;
-            onComplete(next);
-          }
-        })
+        .then(applyStatus)
         .catch(() => {});
     }, 1500);
     return () => clearInterval(timer);
   }, [id, onComplete]);
 
   useEffect(() => onConnectedChange(connected), [connected, onConnectedChange]);
+
+  if (restoring) {
+    return (
+      <div className="oh-center">
+        <div className="oh-spin" role="status" aria-label="Loading" />
+      </div>
+    );
+  }
 
   if (phoneOpen && id) {
     return (
@@ -118,6 +143,7 @@ export function OneHandPair({
             return;
           }
           localRef.current = false;
+          if (id) writeJson(modeKey(PAIR_SESSION_KEY, test), { id, hand, gender });
           setPhoneOpen(false);
         }}
         onDone={(done, finger) => {
@@ -164,6 +190,7 @@ export function OneHandPair({
             disabled={!id}
             onClick={() => {
               localRef.current = true;
+              if (id) writeJson(modeKey(PAIR_SESSION_KEY, test), { id, hand, gender, local: true });
               setPhoneOpen(true);
             }}
           >

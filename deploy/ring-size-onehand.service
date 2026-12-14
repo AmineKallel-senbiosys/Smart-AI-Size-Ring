@@ -1,0 +1,20 @@
+# /etc/systemd/system/ring-size-onehand.service
+[Unit]
+Description=Velia ring size - measurement service (Node + Python worker)
+After=network.target
+
+[Service]
+Type=simple
+User=ringsize
+WorkingDirectory=/opt/ai-ring-size/onehand-service
+EnvironmentFile=/opt/ai-ring-size/.env.local
+Environment=PORT=4185
+Environment=RING_VISION_THREADS=1
+# the Python worker is started by the service from onehand-service/.venv (or RING_PYTHON)
+ExecStart=/usr/bin/node server.mjs
+Restart=always
+RestartSec=3
+# the service listens on every interface: keep port 4185 closed in the firewall (setup-vps.sh does it)
+
+[Install]
+WantedBy=multi-user.target

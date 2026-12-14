@@ -1,19 +1,29 @@
-# Python deps for optional services used with this app.
-# Core web UI only needs: npm install
+# Python dependencies of the ring-size project.
+# The web app itself only needs:  npm ci   (Node.js 22 LTS)
 #
-# Install (from repo root):
-#   python -m venv .venv
-#   .venv\Scripts\activate          # Windows
-#   # source .venv/bin/activate     # macOS / Linux
-#   pip install -r requirements.txt
+# Python 3.11, 3.12 or 3.13 (numpy 2.4 does not install on 3.10 or older).
+# On Linux the packages need two system libraries (opencv / mediapipe import them even without a screen):
+#   sudo apt install -y libgl1 libglib2.0-0
+#
+# IMPORTANT: create the environment INSIDE onehand-service, the Node service looks for it there
+# (onehand-service/.venv/bin/python on Linux, onehand-service\.venv\Scripts\python.exe on Windows).
+# Another location works too if you set RING_PYTHON=/full/path/to/python.
+#
+#   python3 -m venv onehand-service/.venv
+#   onehand-service/.venv/bin/pip install --upgrade pip
+#   onehand-service/.venv/bin/pip install -r requirements.txt
+#   (Windows: run setup-python.bat instead)
+#
+# Check:
+#   onehand-service/.venv/bin/python -c "import cv2, mediapipe, numpy, onnxruntime; print('OK')"
 
-# --- onehand-service (camera / vision worker) ---
+# --- onehand-service: camera / vision worker (required for the camera flow) ---
 numpy==2.4.6
-mediapipe==1.1.0
-opencv-contrib-python==5.0.0.93
-onnxruntime==1.31.0
+mediapipe==1.1.0                 # pulls its own opencv-contrib-python / protobuf / matplotlib
+opencv-contrib-python==5.0.0.93  # do NOT also install opencv-python or the -headless build: they clash
+onnxruntime==1.31.0              # CPU runtime for the MobileSAM hand mask (no GPU needed)
 
-# --- velio (optional Fit-help / chat backend) ---
+# --- velio: optional Fit-help / chat backend (skip it if you do not use `npm run velio`) ---
 fastapi>=0.115
 uvicorn>=0.32
 pyyaml>=6.0

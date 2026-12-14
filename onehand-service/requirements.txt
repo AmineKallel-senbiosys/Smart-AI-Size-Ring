@@ -1,3 +1,5 @@
+# Vision worker packages (used by setup-python.bat and by the VPS setup).
+# Python 3.11 - 3.13. On Linux also: sudo apt install -y libgl1 libglib2.0-0
 numpy==2.4.6
 mediapipe==1.1.0
 opencv-contrib-python==5.0.0.93

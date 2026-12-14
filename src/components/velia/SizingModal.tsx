@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { fingerPhrase, nextFingerAdvice } from "@/components/explore/FingerPlanStep";
 import { decideReadings, readingFromCirc, type FlowReading, type MethodId } from "@/components/explore/sizing-decision";
 import { Pill, VeliaModalShell } from "@/components/velia/VeliaModalShell";
 import "@/components/velia/method-table.css";
 import "@/components/velia/mobile-modal.css";
-import { SIZING_STATE_KEY, readJson, writeJson } from "@/lib/onehand/resume";
+import { SIZING_STATE_KEY, modeKey, readJson, writeJson } from "@/lib/onehand/resume";
 import { useIsMobile } from "@/lib/onehand/device";
 import { GenderStep } from "@/components/onehand/GenderStep";
 import { OneHandPair } from "@/components/onehand/OneHandPair";
@@ -36,6 +36,7 @@ type Outcome =
   | { kind: "size"; us: AvailableUsSize; camera?: CameraSize | null }
   | { kind: "kit"; camera?: CameraSize | null };
 const CAMERA_STORE_KEY = "velia.sizing.camera";
+const cameraKey = (test: boolean) => modeKey(CAMERA_STORE_KEY, test);
 
 
 const METHODS: { id: MethodId; title: string; sub: string; label: string }[] = [
@@ -298,8 +299,8 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
   const [origin, setOrigin] = useState<"hub" | "result">("hub");
 
   // After a reload (F5 or dev hot reload) come back to the same step with the same QR session.
-  useEffect(() => {
-    const saved = readJson<{ screen: Screen; gender: Gender | null; oneHand: HandSide | "auto" }>(SIZING_STATE_KEY);
+  useLayoutEffect(() => {
+    const saved = readJson<{ screen: Screen; gender: Gender | null; oneHand: HandSide | "auto" }>(modeKey(SIZING_STATE_KEY, test));
     if (!saved || !saved.gender) return;
     setGender(saved.gender);
     setOneHand(saved.oneHand ?? "auto");
@@ -311,7 +312,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
 
   useEffect(() => {
     if (gender && (screen === "gender" || screen === "pair" || screen === "sizes")) {
-      writeJson(SIZING_STATE_KEY, { screen: screen === "sizes" ? "pair" : screen, gender, oneHand });
+      writeJson(modeKey(SIZING_STATE_KEY, test), { screen: screen === "sizes" ? "pair" : screen, gender, oneHand });
     }
   }, [screen, gender, oneHand]);
 
@@ -530,7 +531,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     const saved: CameraSize = { finger: wanted, hand: view.hand, gender, size: row.size, also, display: row.display, at: Date.now() };
     setCameraSize(saved);
     try {
-      window.localStorage.setItem(CAMERA_STORE_KEY, JSON.stringify(saved));
+      window.localStorage.setItem(cameraKey(test), JSON.stringify(saved));
     } catch {
       /* storage unavailable: the size still travels with the outcome */
     }
@@ -566,7 +567,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
       };
       setCameraSize(saved);
       try {
-        window.localStorage.setItem(CAMERA_STORE_KEY, JSON.stringify(saved));
+        window.localStorage.setItem(cameraKey(test), JSON.stringify(saved));
       } catch {
         /* storage unavailable: the size still travels with the outcome */
       }

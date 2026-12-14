@@ -1,0 +1,18 @@
+# /etc/systemd/system/ring-size-web.service
+[Unit]
+Description=Velia ring size - Next.js app
+After=network.target ring-size-onehand.service
+Wants=ring-size-onehand.service
+
+[Service]
+Type=simple
+User=ringsize
+WorkingDirectory=/opt/ai-ring-size
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/ai-ring-size/.env.local
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --port 3456 -H 127.0.0.1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
