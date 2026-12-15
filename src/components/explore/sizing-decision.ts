@@ -14,6 +14,8 @@ export type FlowReading = {
   color: FitColor;
   tooLarge?: boolean;
   enteredUs?: number;
+  /** which sizer the customer used for the "another sizing kit" method */
+  kitBrand?: "other" | "ultrahuman";
   belowChart?: boolean;
 };
 

@@ -1,0 +1,274 @@
+/**
+ * Result-screen message engine. It applies the rules R1 to R13 of ring-size-method-combinations.xlsx
+ * (sheets "Rules" and "Message conventions") to what the customer measured, and returns the message to show
+ * and the size it points to.
+ *
+ * Sizes are always chart sizes (US 6, 8, 10, 12): the sizing kit / jeweler values are rounded up to the chart
+ * before they get here (5, 7, 9, 11 -> 6, 8, 10, 12; 4 or less and 13 or more = outside our sizes = `us: null`).
+ *
+ * Principles written in the sheet:
+ *  - the precise methods (jeweler, sizing kit) win over the less precise ones (photo, ring, paper strip);
+ *  - the comfort line is added when we recommend the bigger of the sizes measured;
+ *  - the sizing kit line is added at the end of the messages that give no size (R3, R5, R8-D, R13).
+ */
+export type RuleMethod = "camera" | "known" | "kit" | "ring" | "strip";
+
+export type RuleInput = {
+  /** what the photo gave: one size (lo === hi), two neighbouring sizes, or null when it could not size the finger */
+  camera: { lo: number; hi: number } | null;
+  /** the other methods the customer used; us = null when the value is outside our sizes */
+  others: {
+    id: Exclude<RuleMethod, "camera">;
+    us: number | null;
+    /** the odd size that was entered (5, 7, 9, 11) when it was rounded up to `us` */
+    between?: number;
+  }[];
+};
+
+export type RuleResult = {
+  rule: string;
+  message: string;
+  /** the size the message points to (shown as the big number); null = no size yet */
+  size: number | null;
+  /** ok = we have a size, check = the customer has something to do */
+  tone: "ok" | "check";
+};
+
+/* ------------------------------ fixed texts (sheet "Message conventions") ------------------------------ */
+
+export const COMFORT_LINE = "Velia is designed to be worn comfortably, even slightly loose: its sensors all around the ring keep measuring accurately.";
+export const KIT_LINE = "Still unsure? Order a sizing kit for $20, fully deducted from your ring.";
+
+/** how a method is called inside a sentence */
+const OWN: Record<RuleMethod, string> = {
+  camera: "your photo",
+  known: "your jeweler's size",
+  kit: "your sizing kit",
+  ring: "your ring",
+  strip: "your paper strip",
+};
+/** the same, without "your" (used in lists between brackets) */
+const SHORT: Record<RuleMethod, string> = { camera: "photo", known: "jeweler's size", kit: "sizing kit", ring: "ring", strip: "paper strip" };
+/** what the customer can do about one method */
+const REDO: Record<RuleMethod, string> = {
+  camera: "retake your photo",
+  known: "check your jeweler's size",
+  kit: "check the size shown on your sizing kit",
+  ring: "measure your ring again",
+  strip: "redo your paper strip",
+};
+const ORDER: RuleMethod[] = ["camera", "known", "kit", "ring", "strip"];
+const isPrecise = (id: RuleMethod) => id === "known" || id === "kit";
+
+const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const sorted = (ids: RuleMethod[]) => ORDER.filter((id) => ids.includes(id));
+const join = (parts: string[], last = "and") => (parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} ${last} ${parts[parts.length - 1]}`);
+/** "your photo, your ring and your sizing kit" */
+const own = (ids: RuleMethod[]) => join(sorted(ids).map((id) => OWN[id]));
+const redoList = (ids: RuleMethod[]) => join(sorted(ids).map((id) => REDO[id]), "or");
+/** "says" for one method, "say" for several */
+const says = (ids: RuleMethod[]) => (ids.length > 1 ? "say" : "says");
+/** one size chart step = 2 US sizes */
+const steps = (a: number, b: number) => Math.round(Math.abs(a - b) / 2);
+const usList = (sizes: number[]) => `US ${join([...sizes].sort((a, b) => a - b).map(String))}`;
+
+type Measure = { id: RuleMethod; us: number };
+
+const result = (rule: string, message: string, size: number | null): RuleResult => ({ rule, message, size, tone: size != null ? "ok" : "check" });
+
+export function ruleMessage(input: RuleInput): RuleResult {
+  const { camera } = input;
+  const sized = input.others.filter((o) => o.us != null).map((o) => ({ id: o.id as RuleMethod, us: o.us as number, between: o.between }));
+  const outside = input.others.filter((o) => o.us == null);
+
+  // ---- nothing usable besides the camera
+  if (sized.length === 0) {
+    if (outside.length > 0) {
+      const id = outside[0].id;
+      return result(
+        "R10",
+        isPrecise(id)
+          ? `${cap(OWN[id])} is outside our range (US 6 to 12). Check the size you entered, add another method, or try measuring another finger: Velia can be worn on any finger.`
+          : `${cap(OWN[id])} gives a size outside our range (US 6 to 12). ${cap(REDO[id])}, add another method, or try measuring another finger: Velia can be worn on any finger.`,
+        null,
+      );
+    }
+    if (camera) return result("R6", "Your photo is done. Add one more method and we'll recommend your size.", null);
+    return result("R9", "We couldn't measure your finger from this photo. Retake it with your hand flat and in good light, or try another method.", null);
+  }
+
+  // ---- the camera gave two sizes (R7 / R8)
+  if (camera && camera.lo !== camera.hi) return twoSizes(camera.lo, camera.hi, sized);
+
+  // ---- the camera gave one size, or no size (R9)
+  const measures: Measure[] = camera ? [{ id: "camera", us: camera.lo }, ...sized] : sized;
+  if (measures.length === 1) {
+    const only = measures[0];
+    return isPrecise(only.id)
+      ? result("R9", `Based on ${OWN[only.id]}, we recommend US ${only.us}.`, only.us)
+      : result("R9", `${cap(OWN[only.id])} says US ${only.us}. Add one more method to confirm your size.`, null);
+  }
+  return general(measures, camera != null);
+}
+
+/** R2 (one precise method and the photo), R9e (the same without a photo), R11 and R12: the precise methods win */
+function preciseWins(precise: Measure[], less: Measure[], rule: string): RuleResult {
+  const p = precise[0].us;
+  const l = less[0].us;
+  const comfort = p > l ? ` ${COMFORT_LINE}` : "";
+  const pIds = precise.map((m) => m.id);
+  const lIds = less.map((m) => m.id);
+  if (precise.length === 1 && less.length === 1) {
+    return result(
+      rule,
+      `${cap(OWN[pIds[0]])} says US ${p}, but ${OWN[lIds[0]]} says US ${l}. That's a 1-size gap. We recommend US ${p}, based on ${OWN[pIds[0]]}.${comfort} To be sure, you can ${REDO[lIds[0]]}.`,
+      p,
+    );
+  }
+  // the group with the bigger size comes first
+  const [firstIds, firstUs, secondIds, secondUs] = p > l ? [pIds, p, lIds, l] : [lIds, l, pIds, p];
+  return result(
+    rule,
+    `${cap(own(firstIds))} ${says(firstIds)} US ${firstUs}, but ${own(secondIds)} ${says(secondIds)} US ${secondUs}. That's a 1-size gap. We recommend US ${p}, based on ${own(pIds)}.${comfort} Or remeasure: ${redoList(lIds)}.`,
+    p,
+  );
+}
+
+/** R3: two measures that are too far apart (aText = the size(s) written for the first method) */
+function tooFar(aId: RuleMethod, aText: string, b: Measure): RuleResult {
+  let action: string;
+  if (aId === "camera") action = isPrecise(b.id) ? `${cap(REDO[b.id])}, or ${REDO.camera}.` : `${cap(REDO.camera)}, ${REDO[b.id]}, or add another method.`;
+  else if (isPrecise(aId) && isPrecise(b.id)) action = "Check the sizes you entered, or add another method.";
+  else if (isPrecise(aId) || isPrecise(b.id)) {
+    const [p, l] = isPrecise(aId) ? [aId, b.id] : [b.id, aId];
+    action = `${cap(REDO[p])}, or ${REDO[l]}.`;
+  } else action = "Measure again, or add another method.";
+  return result("R3", `${cap(OWN[aId])} (${aText}) and ${OWN[b.id]} (US ${b.us}) are too far apart to recommend a size. ${action} ${KIT_LINE}`, null);
+}
+
+/** one size per method: R1, R2, R3, R4, R5, R9 (several methods), R11, R12, R13 */
+function general(all: Measure[], hasCamera: boolean): RuleResult {
+  const distinct = [...new Set(all.map((m) => m.us))];
+  if (distinct.length === 1) return result("R1", `All your measurements match. Your size is US ${distinct[0]}.`, distinct[0]);
+
+  // the precise methods win when they agree with each other and the others agree with each other, 1 size apart
+  const precise = all.filter((m) => isPrecise(m.id));
+  const less = all.filter((m) => !isPrecise(m.id));
+  if (precise.length > 0 && less.length > 0 && precise.every((m) => m.us === precise[0].us) && less.every((m) => m.us === less[0].us) && steps(precise[0].us, less[0].us) === 1) {
+    const bigger = precise[0].us > less[0].us;
+    if (all.length === 2) return preciseWins(precise, less, !hasCamera ? "R9" : bigger ? "R2" : "R11");
+    return preciseWins(precise, less, bigger ? "R12" : "R11");
+  }
+
+  if (all.length === 2) {
+    const [a, b] = all;
+    if (steps(a.us, b.us) >= 2) return tooFar(a.id, `US ${a.us}`, b);
+    // the photo and the ring / paper strip, 1 size apart (R2 b, c)
+    if (a.id === "camera") return result("R2", `Your photo says US ${a.us} and ${OWN[b.id]} says US ${b.us}. ${cap(REDO[b.id])} or add another method to confirm your size.`, null);
+    return split(all);
+  }
+
+  if (distinct.length >= 3) {
+    return result("R13", `Your measurements give ${distinct.length} different sizes (${usList(distinct)}), so we can't recommend one yet. Check the sizes you entered, redo a measurement, or start over. ${KIT_LINE}`, null);
+  }
+
+  // two different sizes, 3 or more measures: the biggest group (R4) or a tie (R5)
+  const groups = distinct.map((us) => ({ us, list: all.filter((m) => m.us === us) })).sort((x, y) => y.list.length - x.list.length);
+  if (groups[0].list.length === groups[1].list.length) return split(all);
+  const [big, small] = groups;
+  const bigIds = big.list.map((m) => m.id);
+  const smallIds = small.list.map((m) => m.id);
+  if (big.list.some((m) => isPrecise(m.id))) {
+    const comfort = big.us > small.us ? ` ${COMFORT_LINE}` : "";
+    return result("R4", `${cap(own(bigIds))} agree on US ${big.us}. We recommend US ${big.us}.${comfort}`, big.us);
+  }
+  const isolated = smallIds.some(isPrecise) ? smallIds.filter(isPrecise) : smallIds;
+  return result("R4", `${cap(own(bigIds))} say US ${big.us}, but ${own(smallIds)} ${says(smallIds)} US ${small.us}. ${cap(redoList(isolated))} or add another method to confirm your size.`, null);
+}
+
+/** R5: the measurements are split between two sizes and nothing wins */
+function split(all: Measure[]): RuleResult {
+  const groups = [...new Set(all.map((m) => m.us))]
+    .map((us) => ({ us, ids: sorted(all.filter((m) => m.us === us).map((m) => m.id)) }))
+    .sort((x, y) => ORDER.indexOf(x.ids[0]) - ORDER.indexOf(y.ids[0]));
+  return result(
+    "R5",
+    `Your measurements are split: ${groups.map((g) => `US ${g.us} (${g.ids.map((id) => SHORT[id]).join(", ")})`).join(" and ")}. Check the sizes you entered, redo a measurement, or add another method to break the tie. ${KIT_LINE}`,
+    null,
+  );
+}
+
+/** the camera gave two neighbouring sizes (lo < hi): R7 (one other method) and R8 (two or more) */
+function twoSizes(lo: number, hi: number, sized: (Measure & { between?: number })[]): RuleResult {
+  const outsideBy = (us: number) => (us > hi ? steps(us, hi) : us < lo ? steps(us, lo) : 0);
+  const inPair = (us: number) => us === lo || us === hi;
+  const pair = `US ${lo} or ${hi}`;
+
+  if (sized.length === 1) {
+    const m = sized[0];
+    if (inPair(m.us)) {
+      if (m.between != null && m.us === hi) {
+        return result("R7", `${cap(OWN[m.id])} (US ${m.between}) falls between your photo's two sizes (${pair}). We recommend US ${hi}. ${COMFORT_LINE}`, hi);
+      }
+      if (isPrecise(m.id) || m.us === hi) return result("R7", `Your photo and ${OWN[m.id]} agree on US ${m.us}. We recommend US ${m.us}.`, m.us);
+      // a less precise method on the smaller size: the bigger one is recommended
+      return result("R7", `Your photo says ${pair}, and ${OWN[m.id]} says US ${m.us}. We recommend US ${hi}. ${COMFORT_LINE}`, hi);
+    }
+    if (outsideBy(m.us) === 1) {
+      if (isPrecise(m.id) && m.us > hi) {
+        return result("R7", `Your photo says ${pair}, but ${OWN[m.id]} says US ${m.us}. That's a 1-size gap. We recommend US ${m.us}, based on ${OWN[m.id]}. ${COMFORT_LINE} To be sure, you can ${REDO.camera}.`, m.us);
+      }
+      if (isPrecise(m.id)) return result("R7", `Your photo says ${pair}, but ${OWN[m.id]} says US ${m.us}. ${cap(REDO[m.id])}, or ${REDO.camera}.`, null);
+      return result("R7", `Your photo says ${pair}, but ${OWN[m.id]} says US ${m.us}. ${cap(REDO[m.id])} or add another method.`, null);
+    }
+    return tooFar("camera", pair, m);
+  }
+
+  // R8: two or more other methods
+  const distinct = [...new Set(sized.map((m) => m.us))];
+  if (distinct.length >= 3) {
+    return result("R13", `Your measurements give ${distinct.length} different sizes (${usList(distinct)}), so we can't recommend one yet. Check the sizes you entered, redo a measurement, or start over. ${KIT_LINE}`, null);
+  }
+  const ids = sized.map((m) => m.id);
+
+  // A) every other method agrees on one of the camera sizes
+  if (distinct.length === 1 && inPair(distinct[0])) {
+    return result("R8-A", `${cap(own(ids))} agree on US ${distinct[0]}. We recommend US ${distinct[0]}.`, distinct[0]);
+  }
+
+  if (distinct.length === 2 && distinct.every(inPair)) {
+    const precise = sized.filter((m) => isPrecise(m.id));
+    // B) a precise method is among them: it wins
+    if (precise.length > 0 && precise.every((m) => m.us === precise[0].us)) {
+      const sp = precise[0].us;
+      const against = sized.filter((m) => m.us !== sp);
+      const pIds = precise.map((m) => m.id);
+      const aIds = against.map((m) => m.id);
+      const comfort = sp > against[0].us ? ` ${COMFORT_LINE}` : "";
+      return result(
+        "R8-B",
+        `${cap(own(pIds))} ${says(pIds)} US ${sp}, but ${own(aIds)} ${says(aIds)} US ${against[0].us}. We recommend US ${sp}, based on ${own(pIds)}.${comfort} To be sure, you can ${redoList(aIds)}.`,
+        sp,
+      );
+    }
+    // E) no precise method (or two precise methods that disagree): the bigger size
+    return result("R8-E", `Your measurements are split between US ${lo} and US ${hi}. We recommend US ${hi}. ${COMFORT_LINE}`, hi);
+  }
+
+  // C) ONE method is far away (2+ sizes outside the camera sizes): that method probably has a problem
+  const far = sized.filter((m) => outsideBy(m.us) >= 2);
+  if (far.length === 1) {
+    const f = far[0];
+    const rest = sized.filter((m) => m !== f);
+    const s = rest[0].us;
+    if (rest.every((m) => m.us === s) && inPair(s)) {
+      if (isPrecise(f.id)) return result("R8-C", `${cap(OWN[f.id])} (US ${f.us}) is far from your other measurements. ${cap(REDO[f.id])}.`, null);
+      // only less precise methods agree: the bigger size, unless two or more of them agree on the smaller one
+      const rec = rest.some((m) => isPrecise(m.id)) || s === hi || rest.length >= 2 ? s : hi;
+      return result("R8-C", `${cap(OWN[f.id])} is far from your other measurements. Based on ${own(["camera", ...rest.map((m) => m.id)])}, we recommend US ${rec}. You can also ${REDO[f.id]}.`, rec);
+    }
+  }
+
+  // D) anything else
+  return result("R8-D", `Your measurements give different sizes. Check the sizes you entered, redo a measurement, or add another method. ${KIT_LINE}`, null);
+}

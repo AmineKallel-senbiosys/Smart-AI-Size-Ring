@@ -16,6 +16,7 @@ import {
   phoneLevel,
   preFrameDue,
   publishActivity,
+  publishDone,
   sizeRows,
   type FingerKey,
   type HandSide,
@@ -658,7 +659,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
               type="button"
               className="ohr-btn"
               onClick={() => {
-                if (sessionId) publishActivity(sessionId, "done").catch(() => {});
+                if (sessionId) publishDone(sessionId, selected).catch(() => {});
                 if (session) onDone(session, selected);
               }}
             >
@@ -672,7 +673,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
               className="ohr-btn"
               onClick={() => {
                 setSentToDesktop(true);
-                if (sessionId) publishActivity(sessionId, "done").catch(() => {});
+                if (sessionId) publishDone(sessionId, selected).catch(() => {});
               }}
             >
               Continue on desktop

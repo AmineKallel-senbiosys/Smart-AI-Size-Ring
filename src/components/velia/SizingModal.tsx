@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fingerPhrase, nextFingerAdvice } from "@/components/explore/FingerPlanStep";
 import { decideReadings, readingFromCirc, type FlowReading, type MethodId } from "@/components/explore/sizing-decision";
 import { Pill, VeliaModalShell } from "@/components/velia/VeliaModalShell";
@@ -10,8 +10,9 @@ import { SIZING_STATE_KEY, modeKey, readJson, writeJson } from "@/lib/onehand/re
 import { useIsMobile } from "@/lib/onehand/device";
 import { GenderStep } from "@/components/onehand/GenderStep";
 import { OneHandPair } from "@/components/onehand/OneHandPair";
+import { ruleMessage } from "@/lib/onehand/result-rules";
 import { OneHandSizes } from "@/components/onehand/OneHandSizes";
-import { sizeRows, type FingerKey, type Gender, type HandSide, type OneHandSession } from "@/lib/onehand/engine";
+import { doneFinger, getSession, sizeRows, type FingerKey, type Gender, type HandSide, type OneHandSession } from "@/lib/onehand/engine";
 import {
   CARD_HEIGHT_MM,
   CARD_WIDTH_MM,
@@ -66,6 +67,15 @@ const SCALE_PAD = 6;
 const SHOW_FIT_BAR = false;
 /** inner circumference of each size of the sizing kit, in millimetres */
 const KIT_MM: Record<number, number> = { 5: 49.5, 6: 52, 7: 54.7, 8: 57.2, 9: 59.7, 10: 62.3, 11: 64.9, 12: 67.7, 13: 70.1, 14: 71.2 };
+
+/** the jeweler's circumference above US 12 (69.23 mm) is bigger than any size we make */
+const KNOWN_MAX_MM = 69.23;
+function measuredReading(id: MethodId, mm: number): FlowReading {
+  return mm > KNOWN_MAX_MM ? { id, circMm: mm, us: null, color: "black", tooLarge: true } : readingFromCirc(id, mm);
+}
+function knownReading(mm: number): FlowReading {
+  return measuredReading("known", mm);
+}
 
 const WHY_VELIA_URL = "https://veliaring.com/pages/why-velia";
 const WHY_VELIA: [string, string][] = [
@@ -282,6 +292,10 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
   const [calibration, setCalibration] = useState<StoredCalibration | null>(null);
   const [knownMm, setKnownMm] = useState(57);
   const [kitUs, setKitUs] = useState<number | null>(null);
+  // "All Other sizing Kits" or "UltraHuman": same sizes and the same rules for now
+  // kitBrand = the sizer the chosen size belongs to; kitTab = the tab being looked at (only one size is chosen across both)
+  const [kitBrand, setKitBrand] = useState<"other" | "ultrahuman">("other");
+  const [kitTab, setKitTab] = useState<"other" | "ultrahuman">("other");
   const [diameterMm, setDiameterMm] = useState(18.14);
   const [calScale, setCalScale] = useState(1);
   const [stripMm, setStripMm] = useState(57);
@@ -365,6 +379,8 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     setPending(null);
     setKnownMm(57);
     setKitUs(null);
+    setKitBrand("other");
+    setKitTab("other");
     setDiameterMm(18.14);
     setStripMm(57);
     setMsg(null);
@@ -377,7 +393,11 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     // Opening a method again edits it: its saved value is put back on screen.
     const prior = readings.find((reading) => reading.id === id);
     if (id === "known" && prior?.circMm != null) setKnownMm(Math.min(80, Math.max(40, +prior.circMm.toFixed(1))));
-    if (id === "kit") setKitUs(prior?.enteredUs ?? null);
+    if (id === "kit") {
+      setKitUs(prior?.enteredUs ?? null);
+      setKitBrand(prior?.kitBrand ?? "other");
+      setKitTab(prior?.kitBrand ?? "other");
+    }
     if (id === "ring" && prior?.circMm != null) setDiameterMm(+Math.min(RING_MAX_MM, Math.max(RING_MIN_MM, prior.circMm / Math.PI)).toFixed(1));
     if (id === "strip" && prior?.circMm != null) setStripMm(Math.min(STRIP_MAX_MM, Math.max(STRIP_MIN_MM, prior.circMm)));
     if (id === "strip") {
@@ -496,6 +516,30 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     }
     setScreen("sizes");
   }, []);
+
+  // The phone pressed "Continue on desktop": select the finger it chose (once per press, never again on a later visit).
+  const fingerSynced = useRef<Record<string, number>>({});
+  useEffect(() => {
+    if (screen !== "sizes" || !ohSession) return;
+    const id = ohSession.id;
+    let stop = false;
+    const check = () =>
+      getSession(id)
+        .then((next) => {
+          const finger = doneFinger(next.activity);
+          if (stop || !finger || !next.activity || next.activity.at <= (fingerSynced.current[id] ?? 0)) return;
+          fingerSynced.current[id] = next.activity.at;
+          const view = sizeRows(next);
+          if (view?.rows.some((row) => row.finger === finger && row.size != null)) setOhFinger(finger);
+        })
+        .catch(() => {});
+    check();
+    const timer = setInterval(check, 1500);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, [screen, ohSession]);
 
   const [retakeKey, setRetakeKey] = useState(0);
   // the toast under a retake disappears by itself
@@ -717,17 +761,6 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
             <>
               <h1 className="velia-h1 oh-long">We got two different sizes.</h1>
               <div className="oh-diff" aria-label="Sizes found">
-                <div className="oh-tile photo">
-                  <i>Your photo</i>
-                  <b>Size {aiText}</b>
-                </div>
-                <span className="oh-ne" aria-hidden>≠</span>
-                {readings.map((r) => (
-                  <div key={r.id} className="oh-tile meas">
-                    <i>Your measurement</i>
-                    <b>{r.us != null ? `US ${r.us}` : "Unclear"}</b>
-                  </div>
-                ))}
                 <p className="oh-diff-note">
                   Pick another method to confirm <span aria-hidden>↓</span>
                 </p>
@@ -850,8 +883,8 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
               <p className="velia-desc" style={{ margin: 0 }}>Millimetres</p>
               <p className="velia-h1" style={{ fontSize: 56, lineHeight: 1, marginTop: 8 }}>{knownMm.toFixed(1)}</p>
               {(() => {
-                const r = readingFromCirc("known", knownMm);
-                const text = r.tooLarge ? "Larger than our sizes" : r.belowChart ? "Smaller than our sizes" : r.us != null ? `US ${r.us}` : null;
+                const r = knownReading(knownMm);
+                const text = r.tooLarge ? "Bigger than our sizes" : r.belowChart ? "Smaller than our sizes" : r.us != null ? `US ${r.us}` : null;
                 return text ? <p className="velia-desc" style={{ margin: "10px 0 0", fontSize: 18, color: "#0a0a0a" }}>{text}</p> : null;
               })()}
             </div>
@@ -874,7 +907,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     footer = (
       <div className="velia-f-row">
         <Pill tone="light" back onClick={goBack}>Back</Pill>
-        <Pill onClick={() => commit(readingFromCirc("known", knownMm))}>Save {knownMm.toFixed(1)} mm</Pill>
+        <Pill onClick={() => commit(knownReading(knownMm))}>Save {knownMm.toFixed(1)} mm</Pill>
       </div>
     );
   }
@@ -884,20 +917,26 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
       <div className="velia-page">
         <div className="velia-head">
           <h1 className="velia-h1">Which sizer felt comfortable on your {fingerLabel}?</h1>
-          <p className="velia-desc">Pick the US size you&apos;d happily wear all day.</p>
+          <p className="velia-desc">Pick the size you&apos;d happily wear all day.</p>
         </div>
         <div className="seg velia-region" role="group" aria-label="Size system">
-          <button type="button" className="on" aria-pressed="true">US</button>
-          <button type="button" disabled aria-disabled="true" title="Coming soon">UK</button>
-          <button type="button" disabled aria-disabled="true" title="Coming soon">EU</button>
+          <button type="button" className={kitTab === "other" ? "on" : ""} aria-pressed={kitTab === "other"} onClick={() => setKitTab("other")}>
+            All Other sizing Kits
+          </button>
+          <button type="button" className={kitTab === "ultrahuman" ? "on" : ""} aria-pressed={kitTab === "ultrahuman"} onClick={() => setKitTab("ultrahuman")}>
+            UltraHuman
+          </button>
         </div>
         <div className="velia-grid">
           {COMPETITOR_US_SIZES.map((size) => (
             <button
               key={size}
               type="button"
-              className={`gchip ${kitUs === size ? "on" : ""}`}
-              onClick={() => setKitUs(size)}
+              className={`gchip ${kitUs === size && kitBrand === kitTab ? "on" : ""}`}
+              onClick={() => {
+                setKitUs(size);
+                setKitBrand(kitTab);
+              }}
             >
               {size}
             </button>
@@ -915,10 +954,10 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
             const stocked = stockedFromCompetitorUs(kitUs);
             if (!stocked) return;
             if (stocked === "smaller-finger") {
-              commit({ id: "kit", circMm: null, us: null, color: "black", tooLarge: true, enteredUs: kitUs });
+              commit({ id: "kit", circMm: null, us: null, color: "black", tooLarge: true, enteredUs: kitUs, kitBrand });
               return;
             }
-            commit({ ...readingFromCirc("kit", fitBandFor(stocked).referenceMm), enteredUs: kitUs });
+            commit({ ...readingFromCirc("kit", fitBandFor(stocked).referenceMm), enteredUs: kitUs, kitBrand });
           }}
         >
           {kitUs == null ? "Choose the sizer" : `Save US ${kitUs}`}
@@ -971,8 +1010,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
         <div className="velia-head">
           <h1 className="velia-h1">Use a ring you wear on your {fingerLabel}</h1>
           <p className="velia-desc">
-            Lay it on the screen and resize the circle to its inner edge. Wear it on a different finger?{" "}
-            <button type="button" className="velia-link" onClick={() => setScreen(ohSession ? "sizes" : "gender")}>Change finger</button>
+            Lay it on the screen and resize the circle to its inner edge.
           </p>
           <p className="velia-desc">
             <button
@@ -1006,7 +1044,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
         value={diameterMm}
         onChange={setDiameterMm}
         onBack={() => setScreen(origin)}
-        onContinue={() => commit(readingFromCirc("ring", diameterToCircumference(diameterMm)))}
+        onContinue={() => commit(measuredReading("ring", diameterToCircumference(diameterMm)))}
         ariaLabel="Ring inner diameter"
       />
     );
@@ -1058,7 +1096,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
         value={stripMm}
         onChange={setStripMm}
         onBack={() => setScreen(origin)}
-        onContinue={() => commit(readingFromCirc("strip", stripMm))}
+        onContinue={() => commit(measuredReading("strip", stripMm))}
         ariaLabel="Strip length"
       />
     );
@@ -1151,7 +1189,23 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
       }
       if (finalSize != null) big = String(finalSize);
     }
-    const selSize = finalSize;
+    // The message and the size come from the rules of ring-size-method-combinations.xlsx (src/lib/onehand/result-rules.ts).
+    // A method that was picked by hand in the table keeps its own size; otherwise the rule decides.
+    const camPair = camRaw ? { lo: camRaw.lo, hi: camRaw.hi } : null;
+    const ruleRes = ruleMessage({
+      camera: camPair,
+      others: (["known", "kit", "ring", "strip"] as const).flatMap((id) => {
+        const reading = readings.find((item) => item.id === id);
+        if (!reading) return [];
+        const us = reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
+        // an odd size from the kit (5, 7, 9, 11) was rounded up to the chart: it sits "between" the two camera sizes
+        const between = us != null && camPair != null && camRaw?.two === true && us === camPair.hi && reading.enteredUs != null && reading.enteredUs % 2 === 1 && reading.enteredUs === us - 1 ? reading.enteredUs : undefined;
+        return [{ id, us, between }];
+      }),
+    });
+    const pickedNow = picked != null && tableRows.some((row) => row.id === picked) && sizeOf(picked) != null;
+    const selSize = pickedNow ? finalSize : ruleRes.size;
+    if (!pickedNow) big = ruleRes.size != null ? String(ruleRes.size) : "–";
     const sizes = new Set(tableRows.map((row) => sizeOf(row.id)).filter((v): v is number => v != null));
     const loose = verdictLoose || (fit == null && selColor === "red");
     const snug = fit == null && selColor === "black";
@@ -1218,8 +1272,8 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
           <div className="velia-res">
             <p className="cap">Your Velia size</p>
             <p className={`big ${big.length > 3 ? "two" : ""}`}>{big}</p>
-            <p className="fit">
-              {fit ?? (loose ? "Should feel a little loose. That works." : snug ? "Should feel snug." : "Should feel comfortable.")}
+            <p className={`vt-note vt-rule ${ruleRes.tone === "ok" ? "sure" : "risk"}`} data-rule={ruleRes.rule} role="status">
+              {ruleRes.message}
               {camSel && cam?.two && (
                 <button type="button" className="vt-info" aria-label="How to be accurate" onClick={() => setInfoOpen(true)}>
                   i
@@ -1229,11 +1283,9 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
             <p className="meta">
               {fingerLabel.charAt(0).toUpperCase() + fingerLabel.slice(1)}
               {"・"}
-              {selRow ? `${selRow.title}・${agree} of ${sizedRows.length} methods agree` : "No size yet"}
+              {selRow ? `${agree} of ${sizedRows.length} methods agree` : "No size yet"}
             </p>
           </div>
-          {selRow && <p className={`vt-note ${selRow.sure && !mismatch ? "sure" : "risk"} vt-why`}>{note ?? why[selRow.id]}</p>}
-          {!selRow && anyTried && <p className="vt-note risk vt-why">No size available from these methods. Press Back to try another.</p>}
         <div className="vt vt-compact">
           <div className="vt-table" role="radiogroup" aria-label="Method">
             <div className="vt-head" aria-hidden>
@@ -1270,12 +1322,12 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
                   {size === undefined ? (
                     <span className="vt-size dim">Not tried</span>
                   ) : size === null ? (
-                    <span className="vt-size dim">No size</span>
+                    <span className="vt-size dim">{(() => { const it = readings.find((item) => item.id === row.id); return it?.tooLarge ? "Bigger than our sizes" : it?.belowChart ? "Smaller than our sizes" : "No size"; })()}</span>
                   ) : (
                     <span className="vt-size">{sizeText(row.id, size)}</span>
                   )}
                   {size != null ? (
-                    <span className={`vt-conf ${row.sure ? "sure" : "risk"}`}>{row.sure ? "Very sure" : "Digital estimate"}</span>
+                    <span className={`vt-conf ${row.sure ? "sure" : "risk"}`}>{row.sure ? "Precise method" : "Digital estimate"}</span>
                   ) : (
                     <span />
                   )}
@@ -1349,7 +1401,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     );
     footer = (
       <div className="velia-f-row">
-        <Pill tone="light" back onClick={() => setScreen("hub")}>Back</Pill>
+        <Pill tone="light" back disabled={!PICK_CARDS.some((card) => !methodUsed(card.id) && !blocked(card.id))} onClick={() => setScreen("hub")}>Try another method</Pill>
         <div className="velia-f-right">
           {!selRow && anyTried && (
             <Pill tone="light" onClick={() => setScreen("kit")}>Sizing kit</Pill>

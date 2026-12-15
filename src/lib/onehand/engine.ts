@@ -114,6 +114,14 @@ export const createSession = (hand: HandSide | "auto", gender: Gender) =>
 
 export const getSession = (id: string) => fetchJSON<OneHandSession>(`/api/session/${id}`, {}, { timeoutMs: 15000 });
 
+/** The phone pressed Continue: tell the desktop which finger was chosen ("done:ring"; plain "done" when none). */
+export const publishDone = (id: string, finger?: FingerKey) => publishActivity(id, finger ? `done:${finger}` : "done");
+/** The finger the phone chose, read from the activity of a session. */
+export function doneFinger(activity: { phase: string } | null | undefined): FingerKey | null {
+  const m = activity?.phase.match(/^done:(thumb|index|middle|ring|little)$/);
+  return m ? (m[1] as FingerKey) : null;
+}
+
 export const publishActivity = (id: string, phase: string) =>
   fetchJSON<OneHandSession>(
     `/api/session/${id}/activity`,

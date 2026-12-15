@@ -800,9 +800,11 @@ html:has(.velia-pdp) main {
 }
 .velia-m-close:hover { background: #f3f3f3; }
 .velia-m-back {
-  position: absolute; left: 16px; top: 8px; width: 40px; height: 40px;
-  display: flex; align-items: center; justify-content: center; border-radius: 20px; color: #000;
+  position: absolute; left: 12px; top: 4px; width: 48px; height: 48px; z-index: 5; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; border-radius: 14px; color: #000;
 }
+.velia-m-head h2 { pointer-events: none; }
+.velia-m-close { z-index: 5; cursor: pointer; }
 .velia-m-back:hover { background: #f3f3f3; }
 .velia-m-close img { width: 12px; height: 12px; }
 .velia-progress {
@@ -847,7 +849,8 @@ html:has(.velia-pdp) main {
   font-size: 14px; line-height: 18px; font-weight: 450; white-space: nowrap; box-sizing: border-box;
 }
 .pill.light { background: #f3f3f3; color: #0a0a0a; }
-.pill.light:hover { background: #ebebeb; }
+.pill.light:hover:not(:disabled) { background: #ebebeb; }
+.pill.light:disabled { background: #f3f3f3; cursor: not-allowed; }
 .pill.back { min-width: 107px; }
 .pill.dark { background: #000; color: #fff; min-width: 109px; }
 .pill.dark:disabled { background: #f3f3f3; color: #c2c2c2; cursor: default; }
