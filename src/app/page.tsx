@@ -1,11 +1,6 @@
 import { VeliaPdp } from "@/components/velia/VeliaPdp";
 
-type Props = {
-  searchParams?: Promise<{ size?: string }>;
-};
-
-export default async function HomePage({ searchParams }: Props) {
-  const params = searchParams ? await searchParams : {};
-  const openSizingOnMount = params.size === "open";
-  return <VeliaPdp openSizingOnMount={openSizingOnMount} />;
+/** The sizing flow opens straight away ("What was your sex assigned at birth?"). */
+export default function HomePage() {
+  return <VeliaPdp />;
 }

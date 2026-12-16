@@ -8,7 +8,6 @@ const GENDERS: { id: Gender; label: string }[] = [
   { id: "male", label: "Male" },
 ];
 
-/** One page: gender (tunes the measurement) and where the customer will wear their Velia (picks the hand to measure). */
 export function GenderStep({
   gender,
   onGender,
