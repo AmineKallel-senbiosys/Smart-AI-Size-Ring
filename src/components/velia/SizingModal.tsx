@@ -4,15 +4,18 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { fingerPhrase, nextFingerAdvice } from "@/components/explore/FingerPlanStep";
 import { decideReadings, readingFromCirc, type FlowReading, type MethodId } from "@/components/explore/sizing-decision";
 import { Pill, VeliaModalShell } from "@/components/velia/VeliaModalShell";
+import { CalibrationGuide, StripHowTo, type CalGuideKind } from "@/components/velia/CalibrationGuide";
+import "@/components/velia/calibration-guide.css";
 import "@/components/velia/method-table.css";
 import "@/components/velia/mobile-modal.css";
-import { SIZING_STATE_KEY, modeKey, readJson, writeJson } from "@/lib/onehand/resume";
-import { useIsMobile } from "@/lib/onehand/device";
+import { SIZING_STATE_KEY, clearSizingResume, modeKey, readJson, writeJson } from "@/lib/onehand/resume";
+import { isMobileViewport, useIsMobile } from "@/lib/onehand/device";
 import { GenderStep } from "@/components/onehand/GenderStep";
 import { OneHandPair } from "@/components/onehand/OneHandPair";
-import { ruleMessage } from "@/lib/onehand/result-rules";
+import { COMFORT_LINE, KIT_LINE, hubHeadline, ruleMessage } from "@/lib/onehand/result-rules";
 import { OneHandSizes } from "@/components/onehand/OneHandSizes";
-import { doneFinger, getSession, sizeRows, type FingerKey, type Gender, type HandSide, type OneHandSession } from "@/lib/onehand/engine";
+import { createLink, getLink, linkUrl, putLink, type LinkMethod } from "@/lib/onehand/link";
+import { doneFinger, getSession, publishActivity, publishRetake, sizeRows, type FingerKey, type Gender, type HandSide, type OneHandSession } from "@/lib/onehand/engine";
 import {
   CARD_HEIGHT_MM,
   CARD_WIDTH_MM,
@@ -31,7 +34,7 @@ import {
   type FingerPick,
 } from "@/lib/explore-flow";
 
-type Screen = "gender" | "pair" | "sizes" | "hub" | "known" | "kitSizer" | "cal" | "ring" | "strip" | "result" | "kit";
+type Screen = "gender" | "pair" | "sizes" | "hub" | "known" | "kitSizer" | "cal" | "ring" | "strip" | "result" | "kit" | "share" | "linkdone";
 type CameraSize = { finger: FingerKey; hand: HandSide; gender: Gender | null; size: number; also?: number | null; display: string; at: number };
 type Outcome =
   | { kind: "size"; us: AvailableUsSize; camera?: CameraSize | null }
@@ -84,7 +87,7 @@ const WHY_VELIA: [string, string][] = [
   ["360° constellation", "Sensors all around the ring keep the tracking accurate, even when the ring turns on your finger."],
 ];
 
-const PICK_ART = { known: "/velia/pick-known.png", kit: "/velia/pick-kit.png", ring: "/velia/pick-ring2.png", strip: "/velia/pick-strip2.png" } as const;
+const PICK_ART = { known: "/velia/pick-known.png", kit: "/velia/pick-kit.png?v=2", ring: "/velia/pick-ring2.png", strip: "/velia/pick-strip2.png" } as const;
 
 type RowId = "known" | "kit" | "camera" | "cameraLo" | "ring" | "strip";
 /** Fixed order of the result table. "sure" = we trust it, the others can be a mistake. */
@@ -123,9 +126,9 @@ function readingChip(reading: FlowReading): { label: string; className: string }
 }
 
 const STRIP_STEPS = [
-  ["Cut a strip", "Use a thin piece of paper, about the width of the strip in the photo."],
+  ["Cut a strip", "Use a thin piece of paper, about the width of the strip shown."],
   ["Wrap your finger", "Snug is right. Not tight, and not loose."],
-  ["Mark the overlap", "Put a pen mark where the paper meets, as in the photo."],
+  ["Mark the overlap", "Put a pen mark where the paper meets."],
   ["Measure that mark", "Lay the strip flat and match its length on the next screen."],
 ];
 
@@ -141,7 +144,7 @@ const RULER_H = 134;
 function stepFor(screen: Screen, paired: boolean): 1 | 2 | 3 {
   if (screen === "gender") return 1;
   if (screen === "pair") return paired ? 2 : 1;
-  if (screen === "result" || screen === "kit") return 3;
+  if (screen === "result" || screen === "kit" || screen === "linkdone") return 3;
   return 2;
 }
 
@@ -155,8 +158,11 @@ function SliderFoot({
   onBack,
   onContinue,
   ariaLabel,
+  nudge,
 }: {
   label?: string;
+  /** size of one tap on − / + (default: 5 steps) */
+  nudge?: number;
   min: number;
   max: number;
   step: number;
@@ -166,11 +172,58 @@ function SliderFoot({
   onContinue: () => void;
   ariaLabel: string;
 }) {
+  const jump = nudge ?? step * 5;
+  const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step));
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stop = () => {
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  // tap = one step, hold = keeps going
+  const hold = (dir: 1 | -1) => {
+    const go = () => {
+      const next = clamp(valueRef.current + dir * jump);
+      valueRef.current = next;
+      onChange(next);
+    };
+    go();
+    stop();
+    timer.current = setInterval(go, 90);
+  };
+  const stepBtn = (dir: 1 | -1) => (
+    <button
+      type="button"
+      className="velia-step-btn"
+      aria-label={dir === 1 ? `Bigger: ${ariaLabel}` : `Smaller: ${ariaLabel}`}
+      onPointerDown={(event) => {
+        event.preventDefault();
+        hold(dir);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onChange(clamp(value + dir * jump));
+        }
+      }}
+      disabled={dir === 1 ? value >= max : value <= min}
+    >
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+        <path d={dir === 1 ? "M7 1.5v11M1.5 7h11" : "M1.5 7h11"} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    </button>
+  );
   return (
     <div className="velia-f-row">
       <Pill tone="light" back onClick={onBack}>Back</Pill>
       <div className="velia-f-mid">
         {label != null ? <div className="velia-f-label">{label}</div> : null}
+        {stepBtn(-1)}
         <input
           type="range"
           className="velia-range"
@@ -181,6 +234,7 @@ function SliderFoot({
           onChange={(event) => onChange(+event.target.value)}
           aria-label={ariaLabel}
         />
+        {stepBtn(1)}
       </div>
       <Pill onClick={onContinue}>Continue</Pill>
     </div>
@@ -198,7 +252,20 @@ function StripRuler({
 }) {
   // Stored calibration is mm per CSS px; prototype ruler math uses px per mm.
   const pxPerMm = mmPerPx > 0 ? 1 / mmPerPx : 0;
-  const last = pxPerMm > 0 ? Math.floor(RULER_SPAN_PX / pxPerMm) : 0;
+  // the ruler is drawn 1:1 in screen pixels and is as wide as its box (never scaled: it must stay true to size)
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const [boxW, setBoxW] = useState(RULER_SPAN_PX + 15);
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const read = () => setBoxW(Math.max(200, Math.floor(el.clientWidth)));
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const last = pxPerMm > 0 ? Math.floor((boxW - RULER_X0 - 8) / pxPerMm) : 0;
   const ticks: ReactNode[] = [];
   for (let mm = 0; mm <= last; mm += 1) {
     const x = RULER_X0 + mm * pxPerMm + 0.5;
@@ -226,7 +293,7 @@ function StripRuler({
 
   const setFromClientX = (clientX: number, svg: SVGSVGElement) => {
     const rect = svg.getBoundingClientRect();
-    const mm = ((clientX - rect.left) * 656 / rect.width - RULER_X0) / pxPerMm;
+    const mm = ((clientX - rect.left) * boxW / rect.width - RULER_X0) / pxPerMm;
     const next = Math.min(STRIP_MAX_MM, Math.max(STRIP_MIN_MM, Math.round(mm * 2) / 2));
     onLengthChange(next);
   };
@@ -234,6 +301,7 @@ function StripRuler({
   return (
     <div
       className="velia-ruler"
+      ref={boxRef}
       aria-label="Millimetre ruler"
       onPointerDown={(event) => {
         const svg = event.currentTarget.querySelector("svg");
@@ -248,7 +316,7 @@ function StripRuler({
         setFromClientX(event.clientX, svg);
       }}
     >
-      <svg width="100%" height={RULER_H} viewBox={`0 0 656 ${RULER_H}`} preserveAspectRatio="xMinYMid meet" aria-hidden>
+      <svg width={boxW} height={RULER_H} viewBox={`0 0 ${boxW} ${RULER_H}`} aria-hidden>
         {ticks}
         <line x1={mx} y1={0} x2={mx} y2={RULER_BASE} stroke="#2171ff" strokeWidth={3} />
         <rect className="grab" x={mx - 12} y={0} width={24} height={RULER_BASE} fill="transparent" />
@@ -262,10 +330,12 @@ type Props = {
   onComplete: (outcome: Outcome) => void;
   /** /test: the flow ends on the Recommended size page (no confirmation methods) */
   test?: boolean;
+  /** opened from a short link on a computer: only this method (ring / paper strip), the result goes back to the phone */
+  link?: { code: string; method: LinkMethod; finger: string };
 };
 
-export function SizingModal({ onClose, onComplete, test = false }: Props) {
-  const [screen, setScreen] = useState<Screen>("gender");
+export function SizingModal({ onClose, onComplete, test = false, link }: Props) {
+  const [screen, setScreen] = useState<Screen>(link ? "cal" : "gender");
   const [gender, setGender] = useState<Gender | null>(null);
   // "auto": the photo tells which hand it is; a real side is only set to ask for the other hand
   const [oneHand, setOneHand] = useState<HandSide | "auto">("auto");
@@ -288,7 +358,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
   const [idx, setIdx] = useState(0);
   const [readings, setReadings] = useState<FlowReading[]>([]);
   const [result, setResult] = useState<{ us: AvailableUsSize; okCount: number } | null>(null);
-  const [pending, setPending] = useState<MethodId | null>(null);
+  const [pending, setPending] = useState<MethodId | null>(link?.method ?? null);
   const [calibration, setCalibration] = useState<StoredCalibration | null>(null);
   const [knownMm, setKnownMm] = useState(57);
   const [kitUs, setKitUs] = useState<number | null>(null);
@@ -298,8 +368,22 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
   const [kitTab, setKitTab] = useState<"other" | "ultrahuman">("other");
   const [diameterMm, setDiameterMm] = useState(18.14);
   const [calScale, setCalScale] = useState(1);
+  // the card must fit the free space of a small screen (e.g. a 13" laptop): the slider stops at what fits
+  const zoneRef = useRef<HTMLDivElement | null>(null);
+  const [maxCalScale, setMaxCalScale] = useState(2.5);
+  const cardHeightPx = DEFAULT_CARD_HEIGHT_CSS_PX * calScale;
+  const cardWidthPx = cardHeightPx * (CARD_WIDTH_MM / CARD_HEIGHT_MM);
   const [stripMm, setStripMm] = useState(57);
-  const [stripGuide, setStripGuide] = useState(false);
+  const [stripGuide, setStripGuide] = useState(link?.method === "strip");
+  // "what you will do" pop-ups for the card and ring screens: shown once per visit, reopened with the "How does this work?" link
+  const [seenGuide, setSeenGuide] = useState<Record<CalGuideKind, boolean>>({ card: false, ring: false, strip: false });
+  const [reopenGuide, setReopenGuide] = useState<CalGuideKind | null>(null);
+  // phone: the link that hands ring / paper strip over to a computer
+  const [shareMethod, setShareMethod] = useState<LinkMethod | null>(null);
+  const [shareCode, setShareCode] = useState<string | null>(null);
+  const [shareOpened, setShareOpened] = useState(false);
+  const [shareErr, setShareErr] = useState<string | null>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [picked, setPicked] = useState<RowId | null>(null);
   const [resume, setResume] = useState(false);
@@ -307,13 +391,24 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
   const [reopen, setReopen] = useState(false);
   const [pairKey, setPairKey] = useState(0);
   const mobile = useIsMobile();
-  // measuring with a ring or a paper strip needs a big screen: not offered on a phone
-  const blocked = (id: MethodId) => mobile && (id === "ring" || id === "strip");
+  // ring and paper strip need a big screen: on a phone they open a link to continue on a computer (nothing is blocked)
+  const blocked = (_id: MethodId) => false;
   /** where a method screen returns to: the methods page, or the result table when it was opened with Edit */
   const [origin, setOrigin] = useState<"hub" | "result">("hub");
 
   // After a reload (F5 or dev hot reload) come back to the same step with the same QR session.
+  // On a phone a reload always starts a brand-new session from the first step (nothing is restored).
   useLayoutEffect(() => {
+    if (link) return;
+    if (isMobileViewport()) {
+      clearSizingResume(test);
+      try {
+        window.localStorage.removeItem(cameraKey(test));
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
     const saved = readJson<{ screen: Screen; gender: Gender | null; oneHand: HandSide | "auto" }>(modeKey(SIZING_STATE_KEY, test));
     if (!saved || !saved.gender) return;
     setGender(saved.gender);
@@ -325,7 +420,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
   }, []);
 
   useEffect(() => {
-    if (gender && (screen === "gender" || screen === "pair" || screen === "sizes")) {
+    if (!isMobileViewport() && gender && (screen === "gender" || screen === "pair" || screen === "sizes")) {
       writeJson(modeKey(SIZING_STATE_KEY, test), { screen: screen === "sizes" ? "pair" : screen, gender, oneHand });
     }
   }, [screen, gender, oneHand]);
@@ -335,6 +430,45 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     setCalibration(stored);
     if (stored?.scale) setCalScale(stored.scale);
   }, []);
+
+  useEffect(() => {
+    if (screen !== "cal") return;
+    const fit = () => {
+      const zone = zoneRef.current;
+      const modal = zone?.closest(".velia-modal") as HTMLElement | null;
+      if (!zone || !modal) return;
+      // room left on this screen: the window height minus everything on the page that is not the card
+      const overhead = modal.offsetHeight - zone.offsetHeight;
+      const byHeight = (window.innerHeight - 24 - overhead) / DEFAULT_CARD_HEIGHT_CSS_PX;
+      const byWidth = (window.innerWidth - 24 - 96) / (DEFAULT_CARD_HEIGHT_CSS_PX * (CARD_WIDTH_MM / CARD_HEIGHT_MM));
+      const cap = Math.min(3.8, Math.max(0.8, Math.min(byHeight, byWidth)));
+      setMaxCalScale(cap);
+      setCalScale((current) => Math.min(current, cap));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [screen]);
+
+  // The window grows to the real size of what must be shown to scale (card, ruler), so every screen can calibrate.
+  useLayoutEffect(() => {
+    const modal = zoneRef.current?.closest(".velia-modal") as HTMLElement | null ?? (document.querySelector(".velia-modal") as HTMLElement | null);
+    if (!modal) return;
+    let w = 0;
+    let h = 0;
+    if (screen === "cal") {
+      w = cardWidthPx;
+      h = cardHeightPx;
+    } else if (screen === "strip" && calibration) {
+      w = RULER_X0 + STRIP_MAX_MM / calibration.mmPerPx + 16;
+    }
+    modal.style.setProperty("--need-w", `${Math.round(w)}px`);
+    modal.style.setProperty("--need-h", `${Math.round(h)}px`);
+    return () => {
+      modal.style.removeProperty("--need-w");
+      modal.style.removeProperty("--need-h");
+    };
+  }, [screen, cardWidthPx, cardHeightPx, calibration]);
 
   useEffect(() => {
     if (screen === "cal") setCalScale(calibration?.scale ?? 1);
@@ -350,7 +484,19 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
   }, [stripGuide]);
 
   const current = picks[idx];
-  const fingerLabel = current ? fingerPhrase(current.hand, current.finger) : "finger";
+  const fingerLabel = link?.finger || (current ? fingerPhrase(current.hand, current.finger) : "finger");
+  // leaving the card / ring screens re-arms their pop-up, so it shows every time the user comes back (also from "Measure my strip")
+  useEffect(() => {
+    if (screen !== "cal" && screen !== "ring" && screen !== "strip") setSeenGuide({ card: false, ring: false, strip: false });
+  }, [screen]);
+  const calGuide: CalGuideKind | null = stripGuide
+    ? null
+    : reopenGuide ?? (screen === "cal" && !seenGuide.card ? "card" : screen === "ring" && !seenGuide.ring ? "ring" : screen === "strip" && !seenGuide.strip ? "strip" : null);
+  const closeCalGuide = () => {
+    if (!calGuide) return;
+    setSeenGuide((seen) => ({ ...seen, [calGuide]: true }));
+    setReopenGuide(null);
+  };
   const nextAdvice = nextFingerAdvice(picks, idx);
   const hubDecision = decideReadings(readings);
   // the methods page always uses the card design, with or without a size from the photo
@@ -358,6 +504,20 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
   // A measurement that lands on the same US size as the photo confirms it, whatever the fit label says.
   const confirmed = aiSize != null && readings.some((r) => r.us != null && (Number(r.us) === aiSize || Number(r.us) === aiAlso) && !r.belowChart);
   const aiText = aiSize == null ? "" : aiAlso != null ? `${Math.min(aiSize, aiAlso)} or ${Math.max(aiSize, aiAlso)}` : String(aiSize);
+  // The methods page speaks with the same decision engine as the result screen, so both always say the same thing.
+  const hubCam = aiSize != null ? { lo: aiAlso != null ? Math.min(aiSize, aiAlso) : aiSize, hi: aiAlso != null ? Math.max(aiSize, aiAlso) : aiSize, two: aiAlso != null } : null;
+  const moreLeft = PICK_CARDS.some((card) => !readings.some((r) => r.id === card.id));
+  const hubText = hubHeadline({
+    more: moreLeft,
+    camera: hubCam ? { lo: hubCam.lo, hi: hubCam.hi } : null,
+    others: (["known", "kit", "ring", "strip"] as const).flatMap((id) => {
+      const reading = readings.find((item) => item.id === id);
+      if (!reading) return [];
+      const us = reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
+      const between = us != null && hubCam?.two === true && us === hubCam.hi && reading.enteredUs != null && reading.enteredUs % 2 === 1 && reading.enteredUs === us - 1 ? reading.enteredUs : undefined;
+      return [{ id, us, between }];
+    }),
+  });
   const finishConfirmed = () => {
     if (aiSize == null) return;
     setCameraMatched(true);
@@ -387,9 +547,21 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     setScreen("hub");
   };
 
-  const openMethod = (id: MethodId, from: "hub" | "result" = "hub") => {
-    if (blocked(id)) return;
+  const openMethod = (id: MethodId, from: "hub" | "result" = "hub", local = false) => {
     setOrigin(from);
+    if (mobile && !local && (id === "ring" || id === "strip")) {
+      // a phone is too small to measure a ring or a strip: give a link to continue on a computer
+      setShareMethod(id);
+      setShareCode(null);
+      setShareOpened(false);
+      setShareErr(null);
+      setShareNote(null);
+      setScreen("share");
+      createLink(id, fingerLabel)
+        .then((made) => setShareCode(made.code))
+        .catch((e: Error) => setShareErr(e.message));
+      return;
+    }
     // Opening a method again edits it: its saved value is put back on screen.
     const prior = readings.find((reading) => reading.id === id);
     if (id === "known" && prior?.circMm != null) setKnownMm(Math.min(80, Math.max(40, +prior.circMm.toFixed(1))));
@@ -441,6 +613,13 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
   };
 
   const commit = (reading: FlowReading) => {
+    if (link) {
+      // computer side of a short link: send the measurement to the phone and stop here
+      setReadings([reading]);
+      putLink(link.code, { result: reading }).catch(() => {});
+      setScreen("linkdone");
+      return;
+    }
     setReadings((list) => [...list.filter((item) => item.id !== reading.id), reading]);
     // the table on the result screen selects the most reliable method with a size
     setPicked(null);
@@ -463,6 +642,16 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     else setScreen(origin);
   };
 
+  /** back from the calibration / ring / paper strip screens (on a computer opened from a link there is no methods page) */
+  const methodBack = () => {
+    if (!link) return setScreen(origin);
+    if (screen === "cal") {
+      if (link.method === "strip") setStripGuide(true);
+      return;
+    }
+    setScreen("cal");
+  };
+
   const goPrev = () => {
     if (screen === "pair") {
       setPaired(false);
@@ -475,12 +664,55 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     } else goBack();
   };
 
+  // phone: wait for the computer to open the link and send the measurement back
+  useEffect(() => {
+    if (screen !== "share" || !shareCode) return;
+    let alive = true;
+    const timer = window.setInterval(() => {
+      getLink(shareCode)
+        .then((state) => {
+          if (!alive) return;
+          if (state.opened) setShareOpened(true);
+          if (state.result) {
+            alive = false;
+            window.clearInterval(timer);
+            commit({ ...state.result, id: state.method });
+          }
+        })
+        .catch(() => {});
+    }, 2000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, shareCode]);
+
+  const copyShareLink = async (note = "Link copied") => {
+    if (!shareCode) return;
+    const url = linkUrl(shareCode);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = url;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    setShareNote(note);
+    window.setTimeout(() => setShareNote(null), 2500);
+  };
+
   const title =
     screen === "gender" || screen === "pair" || screen === "sizes" || screen === "hub"
       ? "Find your size"
       : screen === "kit"
         ? "Sizing kit"
-        : screen === "cal" || screen === "ring" || screen === "strip" || screen === "result"
+        : screen === "cal" || screen === "ring" || screen === "strip" || screen === "result" || screen === "share" || screen === "linkdone"
           ? "Find your size"
           : "Measure";
 
@@ -489,8 +721,6 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
   );
   const scaleMe = resultLoose ? 2 : 1;
 
-  const cardHeightPx = DEFAULT_CARD_HEIGHT_CSS_PX * calScale;
-  const cardWidthPx = cardHeightPx * (CARD_WIDTH_MM / CARD_HEIGHT_MM);
   const ringHolePx = calibration ? diameterMm / calibration.mmPerPx : 0;
 
   const persistCalibration = () => {
@@ -542,12 +772,70 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
   }, [screen, ohSession]);
 
   const [retakeKey, setRetakeKey] = useState(0);
+  // a new photo of one finger on the phone that is already connected (no QR code): the finger we are waiting for
+  const [retakeWait, setRetakeWait] = useState<FingerKey | null>(null);
+  // waiting: asking the phone · connected: its camera is open · measuring: the photo is being measured
+  const [retakeStage, setRetakeStage] = useState<"waiting" | "connected" | "measuring">("waiting");
+  useEffect(() => {
+    if (!retakeWait || !ohSession) return;
+    const id = ohSession.id;
+    const finger = retakeWait;
+    let stop = false;
+    let cleared = false; // the phone emptied the session: the next complete one is the new photo
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - started > 4 * 60 * 1000) {
+        setRetakeWait(null);
+        setRetakeNote("We didn't receive a new photo. Your previous size is kept.");
+        return;
+      }
+      getSession(id)
+        .then((next) => {
+          if (stop) return;
+          if (!next.complete) {
+            cleared = true;
+            setRetakeStage(next.processing ? "measuring" : "connected");
+            return;
+          }
+          if (!cleared) return;
+          setRetakeWait(null);
+          applyFingerRetake(next, finger);
+        })
+        .catch(() => {});
+    }, 1500);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+    // applyRetake only reads state that is current when the new photo arrives
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retakeWait, ohSession?.id]);
   // the toast under a retake disappears by itself
   useEffect(() => {
     if (!retakeNote) return;
     const timer = setTimeout(() => setRetakeNote(null), 5000);
     return () => clearTimeout(timer);
   }, [retakeNote]);
+
+  /** A new photo of ONE finger from the sizes page: only that finger gets its new size, the other fingers are left as they were. */
+  const applyFingerRetake = (done: OneHandSession, finger: FingerKey) => {
+    const fresh = sizeRows(done);
+    const row = fresh?.rows.find((item) => item.finger === finger);
+    if (!ohSession || !fresh || !row || row.size == null) {
+      setRetakeNote("We couldn't size this finger from the new photo. Try again, flat hand and good light.");
+      return;
+    }
+    const before = sizeRows(ohSession);
+    const entry = done.sizes?.[fresh.hand]?.[finger];
+    if (before && before.hand === fresh.hand && entry && ohSession.sizes?.[fresh.hand]) {
+      // same hand: keep every other finger exactly as it was
+      setOhSession({ ...ohSession, sizes: { ...ohSession.sizes, [fresh.hand]: { ...ohSession.sizes[fresh.hand]!, [finger]: entry } } });
+    } else {
+      setOhSession(done);
+    }
+    setOhFinger(finger);
+    setRetakeNote(`New size for your ${row.label.toLowerCase()}: US ${row.display}.`);
+  };
 
   /** A new photo of the same hand: it replaces the camera size only when the size is different. */
   const applyRetake = (done: OneHandSession, finger?: FingerKey) => {
@@ -591,6 +879,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     const view = sess ? sizeRows(sess) : null;
     const row = view?.rows.find((item) => item.finger === chosen);
     if (!view || !row) return;
+    if (sess) publishActivity(sess.id, `pc:${chosen}`).catch(() => {});
     // A finger without a size can still continue: the methods table then starts with no camera size.
     if (row.size == null) {
       setAiSize(null);
@@ -710,7 +999,23 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
         session={ohSession}
         test={test}
         selected={ohFinger}
-        onSelect={setOhFinger}
+        onSelect={(finger) => {
+          setOhFinger(finger);
+          // tell the phone: the choice is made on the computer
+          if (ohSession) publishActivity(ohSession.id, `pc:${finger}`).catch(() => {});
+        }}
+        retaking={retakeWait}
+        retakeStage={retakeStage}
+        onRetakeHere={(finger) => {
+          if (!ohSession) return;
+          setRetakeStage("waiting");
+          setRetakeWait(finger);
+          publishRetake(ohSession.id, finger).catch(() => {
+            setRetakeWait(null);
+            setRetakeNote("We couldn't reach your phone. Scan the QR code again to retake the photo.");
+          });
+        }}
+        onCancelRetake={() => setRetakeWait(null)}
         onRetake={() => {
           // try the other hand: straight to a new QR code, asking for the other hand
           const shown = sizeRows(ohSession)?.hand ?? (oneHand === "auto" ? "right" : oneHand);
@@ -747,35 +1052,20 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     body = (
       <div className="velia-page">
         <div className="velia-head">
-          {aiSize == null ? (
+          {aiSize == null && readings.length === 0 ? (
             <h1 className="velia-h1 oh-long">
-              We couldn&apos;t size your {fingerLabel} from the photo.{" "}
-              <span style={{ color: "var(--blue)" }}>Choose a method to find your size.</span>
+              The photo couldn&apos;t size your {fingerLabel}.{" "}
+              <span style={{ color: "var(--blue)" }}>Pick a method to get your size.</span>
             </h1>
-          ) : pickMode && confirmed ? (
+          ) : readings.length > 0 ? (
             <h1 className="velia-h1 oh-long">
-              Your measurement matches your photo: <span style={{ color: "var(--blue)" }}>size {aiText}</span> it is. You can finish now, or{" "}
-              <span style={{ color: "var(--blue)" }}>double check with another method.</span>
+              {hubText.lead} <span style={{ color: "var(--blue)" }}>{hubText.accent}</span>
             </h1>
-          ) : pickMode && readings.length > 0 ? (
-            <>
-              <h1 className="velia-h1 oh-long">We got two different sizes.</h1>
-              <div className="oh-diff" aria-label="Sizes found">
-                <p className="oh-diff-note">
-                  Pick another method to confirm <span aria-hidden>↓</span>
-                </p>
-              </div>
-            </>
           ) : pickMode ? (
             <>
               <h1 className="velia-h1 oh-long">
-                Your recommended <span style={{ color: "var(--blue)" }}>Velia size is {aiText}</span>.
-                {comfortFingers.length > 0 && (
-                  <>
-                    {" "}It should feel comfortable on your {comfortFingers.join(" and ")} {comfortFingers.length > 1 ? "fingers" : "finger"}.
-                  </>
-                )}{" "}
-                Let&apos;s double check it with <span style={{ color: "var(--blue)" }}>one of the other methods.</span>
+                Your photo says <span style={{ color: "var(--blue)" }}>US {aiText}</span>.{" "}
+                <span style={{ color: "var(--blue)" }}>Confirm it with another method.</span>
               </h1>
             </>
           ) : (
@@ -792,8 +1082,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
               <button
                 key={card.id}
                 type="button"
-                disabled={methodUsed(card.id) || blocked(card.id)}
-                title={blocked(card.id) ? "Not available on mobile" : undefined}
+                disabled={methodUsed(card.id)}
                 className="velia-pick-card"
                 onClick={() => openPick(card.id)}
               >
@@ -807,7 +1096,6 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
                     {card.sub.split("\n").map((line, i) => (
                       <span key={i} className="ln">{line}</span>
                     ))}
-                    {blocked(card.id) && <span className="ln na-note">Not available on mobile</span>}
                   </span>
                 </span>
               </button>
@@ -924,7 +1212,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
             All Other sizing Kits
           </button>
           <button type="button" className={kitTab === "ultrahuman" ? "on" : ""} aria-pressed={kitTab === "ultrahuman"} onClick={() => setKitTab("ultrahuman")}>
-            UltraHuman
+            Indian smart ring
           </button>
         </div>
         <div className="velia-grid">
@@ -960,7 +1248,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
             commit({ ...readingFromCirc("kit", fitBandFor(stocked).referenceMm), enteredUs: kitUs, kitBrand });
           }}
         >
-          {kitUs == null ? "Choose the sizer" : `Save US ${kitUs}`}
+          Continue
         </Pill>
       </div>
     );
@@ -972,29 +1260,30 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
         <div className="velia-head">
           <h1 className="velia-h1">First, calibrate your screen</h1>
           <p className="velia-desc">
-            Hold any bank or loyalty card against the screen and resize the outline to match it. Only needed once.
+            Hold any bank or loyalty card against the screen and resize the outline to match it. Only needed once.{" "}
+            <button type="button" className="velia-link" onClick={() => setReopenGuide("card")}>How does this work?</button>
           </p>
         </div>
-        <div className="velia-note">
-          <img src="/velia/icon-info-blue.svg" alt="" />
-          <span>Nothing is scanned. We don&apos;t read or store any card data.</span>
-        </div>
-        <div className="velia-card-zone" aria-label="Card outline">
+        <div className="velia-card-zone" aria-label="Card outline" ref={zoneRef}>
           <div
             className="velia-card-outline"
             style={{ width: cardWidthPx, height: cardHeightPx }}
           />
         </div>
+        {calScale >= maxCalScale - 0.005 && maxCalScale < 3.8 && (
+          <p className="velia-cal-hint">Card too big for this window? Zoom the browser out a little (Ctrl and −).</p>
+        )}
       </div>
     );
     footer = (
       <SliderFoot
         min={0.4}
-        max={2.5}
+        max={maxCalScale}
         step={0.01}
+        nudge={0.02}
         value={calScale}
         onChange={setCalScale}
-        onBack={() => setScreen(origin)}
+        onBack={methodBack}
         onContinue={() => {
           persistCalibration();
           setScreen(pending === "strip" ? "strip" : pending === "ring" ? "ring" : origin);
@@ -1010,7 +1299,8 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
         <div className="velia-head">
           <h1 className="velia-h1">Use a ring you wear on your {fingerLabel}</h1>
           <p className="velia-desc">
-            Lay it on the screen and resize the circle to its inner edge.
+            Lay it on the screen and resize the circle to its inner edge.{" "}
+            <button type="button" className="velia-link" onClick={() => setReopenGuide("ring")}>How does this work?</button>
           </p>
           <p className="velia-desc">
             <button
@@ -1041,9 +1331,10 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
         min={RING_MIN_MM}
         max={RING_MAX_MM}
         step={0.1}
+        nudge={0.1}
         value={diameterMm}
         onChange={setDiameterMm}
-        onBack={() => setScreen(origin)}
+        onBack={methodBack}
         onContinue={() => commit(measuredReading("ring", diameterToCircumference(diameterMm)))}
         ariaLabel="Ring inner diameter"
       />
@@ -1055,16 +1346,19 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
       <div className="velia-page">
         <div className="velia-title-row">
           <h1 className="velia-h1">Paper strip</h1>
-          <button
-            type="button"
-            className="velia-link"
-            onClick={() => {
-              setPending("strip");
-              setScreen("cal");
-            }}
-          >
-            Recalibrate screen
-          </button>
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            <button type="button" className="velia-link" onClick={() => setReopenGuide("strip")}>How does this work?</button>
+            <button
+              type="button"
+              className="velia-link"
+              onClick={() => {
+                setPending("strip");
+                setScreen("cal");
+              }}
+            >
+              Recalibrate screen
+            </button>
+          </div>
         </div>
         <div className="velia-steps">
           <div className="velia-step">
@@ -1093,9 +1387,10 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
         min={STRIP_MIN_MM}
         max={STRIP_MAX_MM}
         step={0.5}
+        nudge={0.5}
         value={stripMm}
         onChange={setStripMm}
-        onBack={() => setScreen(origin)}
+        onBack={methodBack}
         onContinue={() => commit(measuredReading("strip", stripMm))}
         ariaLabel="Strip length"
       />
@@ -1203,6 +1498,9 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
         return [{ id, us, between }];
       }),
     });
+    // the comfort / sizing-kit sentences go on a smaller second line, so the message takes less room
+    const extraMsg = [COMFORT_LINE, KIT_LINE].find((line) => ruleRes.message.endsWith(` ${line}`)) ?? null;
+    const mainMsg = extraMsg ? ruleRes.message.slice(0, ruleRes.message.length - extraMsg.length - 1) : ruleRes.message;
     const pickedNow = picked != null && tableRows.some((row) => row.id === picked) && sizeOf(picked) != null;
     const selSize = pickedNow ? finalSize : ruleRes.size;
     if (!pickedNow) big = ruleRes.size != null ? String(ruleRes.size) : "–";
@@ -1268,22 +1566,27 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     const sizeText = (id: RowId, size: number | null | undefined) => (id === "kit" && enteredKit != null ? `US ${enteredKit}` : `US ${size}`);
     body = (
       <div className="velia-page">
-        <div className={`velia-result vt-result ${loose ? "" : "fg"}`}>
+        <div className={`velia-result vt-result ${loose ? "" : "fg"}`} data-rows={Math.min(5, tableRows.filter((row) => sizeOf(row.id) !== undefined).length)}>
           <div className="velia-res">
             <p className="cap">Your Velia size</p>
             <p className={`big ${big.length > 3 ? "two" : ""}`}>{big}</p>
             <p className={`vt-note vt-rule ${ruleRes.tone === "ok" ? "sure" : "risk"}`} data-rule={ruleRes.rule} role="status">
-              {ruleRes.message}
+              {mainMsg}
+              {extraMsg && <span className="vt-sub">{extraMsg}</span>}
               {camSel && cam?.two && (
                 <button type="button" className="vt-info" aria-label="How to be accurate" onClick={() => setInfoOpen(true)}>
                   i
                 </button>
               )}
             </p>
-            <p className="meta">
-              {fingerLabel.charAt(0).toUpperCase() + fingerLabel.slice(1)}
-              {"・"}
-              {selRow ? `${agree} of ${sizedRows.length} methods agree` : "No size yet"}
+            <p className="meta">{fingerLabel.charAt(0).toUpperCase() + fingerLabel.slice(1)}</p>
+            <p className="vt-exchange">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" strokeWidth="1.3" strokeLinecap="round" aria-hidden>
+                <circle cx="8" cy="8" r="6.5" />
+                <path d="M8 7.2v4" />
+                <circle cx="8" cy="4.9" r=".5" fill="#000" />
+              </svg>
+              <span>If the size isn&apos;t right, your first exchange is free</span>
             </p>
           </div>
         <div className="vt vt-compact">
@@ -1296,7 +1599,7 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
             </div>
             {tableRows.filter((row) => sizeOf(row.id) !== undefined).map((row) => {
               const size = sizeOf(row.id);
-              const on = row.id === selId;
+              const on = size != null && selSize != null && size === selSize;
               const canPick = size != null;
               return (
                 <div
@@ -1314,7 +1617,14 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
                     }
                   }}
                 >
-                  <span className={`velia-radio vt-radio ${on ? "on" : ""}`} aria-hidden />
+                  {on ? (
+                    <svg className="vt-check" width="24" height="24" viewBox="0 0 24 24" aria-hidden>
+                      <circle cx="12" cy="12" r="12" fill="#000" />
+                      <path d="M7.5 12.4l3 3 6-6.4" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : (
+                    <span className="velia-radio vt-radio" aria-hidden />
+                  )}
                   <span className="vt-name">
                     <b>{row.title}</b>
                     <span>{row.sub}</span>
@@ -1401,11 +1711,12 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
     );
     footer = (
       <div className="velia-f-row">
-        <Pill tone="light" back disabled={!PICK_CARDS.some((card) => !methodUsed(card.id) && !blocked(card.id))} onClick={() => setScreen("hub")}>Try another method</Pill>
+        <Pill tone="light" back onClick={goBack}>Back</Pill>
         <div className="velia-f-right">
           {!selRow && anyTried && (
             <Pill tone="light" onClick={() => setScreen("kit")}>Sizing kit</Pill>
           )}
+          <Pill tone="light" disabled={!PICK_CARDS.some((card) => !methodUsed(card.id) && !blocked(card.id))} onClick={() => setScreen("hub")}>Try another method</Pill>
           <Pill
             disabled={selSize == null}
             onClick={() => {
@@ -1418,6 +1729,72 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
         </div>
       </div>
     );
+  }
+
+  if (screen === "share" && shareMethod) {
+    const url = shareCode ? linkUrl(shareCode) : "";
+    const what = shareMethod === "ring" ? "a ring you own" : "a paper strip";
+    const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+    body = (
+      <div className="velia-page">
+        <div className="velia-head">
+          <h1 className="velia-h1">Continue on your computer</h1>
+          <p className="velia-desc">
+            Measuring with {what} needs a bigger screen. Open this link on your computer: you measure there and the result appears here at the same time.
+          </p>
+        </div>
+        <div className="vl-box">
+          <span className="vl-url">{shareErr ? "We couldn't create the link" : url || "Creating your link…"}</span>
+        </div>
+        {shareErr && <div className="msg amber">{shareErr}</div>}
+        <div className="vl-actions">
+          <button type="button" className="vl-btn" disabled={!shareCode} onClick={() => copyShareLink()}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="9" y="9" width="11" height="11" rx="2.5" />
+              <path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15" />
+            </svg>
+            Copy link
+          </button>
+          <button
+            type="button"
+            className="vl-btn dark"
+            disabled={!shareCode}
+            onClick={() => {
+              if (canShare) navigator.share({ title: "Your Velia sizing link", text: `Measure your finger with ${what}`, url }).catch(() => {});
+              else copyShareLink();
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M21 3L10.5 13.5" />
+              <path d="M21 3l-6.5 18-4-7.5L3 9.5 21 3z" />
+            </svg>
+            Send
+          </button>
+        </div>
+        <p className={`vl-status ${shareOpened ? "on" : ""}`} role="status">
+          {shareNote ?? (shareOpened ? "Opened on your computer. Waiting for your measurement…" : "Waiting for the link to be opened on your computer…")}
+        </p>
+      </div>
+    );
+    footer = null;
+  }
+
+  if (screen === "linkdone") {
+    const done = readings[0];
+    const sizeText = done?.tooLarge ? "Bigger than our sizes" : done?.belowChart ? "Smaller than our sizes" : done?.us != null ? `US ${done.us}` : "No size";
+    body = (
+      <div className="velia-page">
+        <div className="velia-head">
+          <h1 className="velia-h1">Your measurement is saved</h1>
+          <p className="velia-desc">The result is already on your phone. You can close this page.</p>
+        </div>
+        <p className="vl-done">{sizeText}</p>
+        <button type="button" className="velia-link vl-local" onClick={() => setScreen("cal")}>
+          Measure again
+        </button>
+      </div>
+    );
+    footer = null;
   }
 
   if (screen === "kit") {
@@ -1452,9 +1829,10 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
 
   return (
     <>
-      <VeliaModalShell title={title} step={stepFor(screen, paired)} onClose={onClose} onBack={screen === "gender" ? undefined : goPrev} footer={footer}>
+      <VeliaModalShell title={title} step={stepFor(screen, paired)} onClose={onClose} onBack={screen === "gender" || link ? undefined : goPrev} footer={footer}>
         {body}
       </VeliaModalShell>
+      {calGuide && <CalibrationGuide kind={calGuide} fingerLabel={fingerLabel} onClose={closeCalGuide} />}
       {stripGuide && (
         <div className="velia-scrim" style={{ zIndex: 80 }} role="presentation" onClick={() => setStripGuide(false)}>
           <div
@@ -1478,11 +1856,8 @@ export function SizingModal({ onClose, onComplete, test = false }: Props) {
                     Wrap a thin strip around your {fingerLabel}, mark where it overlaps, then measure that length on screen.
                   </p>
                 </div>
-                <div className="velia-guide-fig">
-                  <img
-                    src="/paper-strip-method.png"
-                    alt="A paper strip wrapped around a finger, with a pen mark where the paper overlaps."
-                  />
+                <div className="velia-guide-fig cg-fig">
+                  <StripHowTo />
                 </div>
                 <ol className="velia-guide-steps">
                   {STRIP_STEPS.map(([stepTitle, text], index) => (

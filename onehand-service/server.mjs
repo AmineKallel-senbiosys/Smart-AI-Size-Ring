@@ -1,7 +1,7 @@
 import http from 'node:http';
 import {readFile,appendFile,mkdir,writeFile,unlink,readdir,rm,rename,stat} from 'node:fs/promises';
 import path from 'node:path';
-import {randomUUID,timingSafeEqual} from 'node:crypto';
+import {randomUUID,randomBytes,timingSafeEqual} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {measure,close} from './vision-worker.mjs';
 import {mergeFrames} from './aggregate.mjs';
@@ -208,7 +208,7 @@ function view(s){
  const scans=s.scans||SCANS,completed=scans.filter(x=>s.widths[x.key]).map(x=>x.key),next=scans.find(x=>!s.widths[x.key])||null;
  let sizes=null;
  if(!next&&s.hand){   // /onehand: the back of one hand, sizes only (no fit, no second size)
-  const r=sizesForOneHand(s.widths[s.hand+'-back'],s.gender),plain={};for(const f of FINGERS)plain[f]={size:r[f].size,status:r[f].status,also:r[f].also??null};
+  const r=sizesForOneHand(s.widths[s.hand+'-back'],s.gender),plain={};for(const f of FINGERS)plain[f]={size:r[f].size,status:r[f].status,also:r[f].also??null,pos:r[f].pos??null};
   sizes={left:null,right:null,[s.hand]:plain};
  }else if(!next)sizes={left:sizesFromViews({palm:s.widths['left-palm'],back:s.widths['left-back']}),right:sizesFromViews({palm:s.widths['right-palm'],back:s.widths['right-back']})};
  return {id:s.id,name:s.name,validated:!!s.validated,skipped:!!s.skipped,completed,next,complete:!next,sizes,processing:s.busy,error:s.error,activity:s.activity};
@@ -220,15 +220,41 @@ async function publicUrl(){
  return null;
 }
 rebuildCsv().catch(()=>{});
+const links=new Map(),LINK_CHARS='abcdefghjkmnpqrstuvwxyz23456789';
+setInterval(()=>{const old=Date.now()-3*3600*1000;for(const[k,v]of links)if(v.touched<old)links.delete(k);},600000).unref?.();
 const serverPort=Number(process.env.PORT||4185);
 const server=http.createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost'),p=url.pathname;
  if(req.method==='POST'&&p==='/api/inspect'){
   const image=await read(req,4*1024*1024);if(image[0]!==255||image[1]!==216)return reply(res,415,{error:'Please capture a JPEG photo.'});
-  const data=await measure(image,'inspect'),safe={};for(const key of ['hand','card','spread','flat','framed','pixelScale','cardQuad','handSide','handLowContrast','cardLowContrast','handBgDelta','cardBgDelta','light','lightLevel'])if(data[key]!==undefined)safe[key]=data[key];return reply(res,200,safe);}
+  const data=await measure(image,'inspect'),safe={};for(const key of ['hand','card','spread','flat','framed','pixelScale','cardQuad','handSide','handLowContrast','cardLowContrast','handBgDelta','cardBgDelta','light','lightLevel','ringFingers','ringMax','ringScores'])if(data[key]!==undefined)safe[key]=data[key];return reply(res,200,safe);}
  if(p==='/api/public-url'&&req.method==='GET')return reply(res,200,{url:await publicUrl()});
  if(p==='/api/session'&&req.method==='POST'){let b={};try{b=JSON.parse((await read(req,2000)).toString('utf8')||'{}');}catch{}
   if(b.mode==='onehand'){if(b.hand!=='left'&&b.hand!=='right'&&b.hand!=='auto')return reply(res,400,{error:'Please choose the left or the right hand.'});if(b.gender!=='male'&&b.gender!=='female')return reply(res,400,{error:'Please choose male or female.'});const s={id:randomUUID(),mode:'onehand',hand:b.hand,scans:[{key:b.hand+'-back',side:b.hand,surface:'back'}],name:'',gender:b.gender,widths:{},photos:{},validated:false,busy:false,error:null,activity:null,touched:Date.now()};sessions.set(s.id,s);return reply(res,201,view(s));}const name=String(b.name||'').replace(/\s+/g,' ').trim().slice(0,80),gender=b.gender;if(name.length<2)return reply(res,400,{error:'Please enter your name.'});if(gender!=='male'&&gender!=='female')return reply(res,400,{error:'Please choose male or female.'});const s={id:randomUUID(),name,gender,widths:{},photos:{},validated:false,busy:false,error:null,activity:null,touched:Date.now()};sessions.set(s.id,s);return reply(res,201,view(s));}
+
+ // ---- short links: the phone hands a ring / paper-strip measurement over to a computer (same flow, result comes back here)
+ if(p==='/api/link'&&req.method==='POST'){
+  let b={};try{b=JSON.parse((await read(req,1000)).toString('utf8')||'{}');}catch{}
+  if(b.method!=='ring'&&b.method!=='strip')return reply(res,400,{error:'Unknown method.'});
+  let code;do{code=Array.from(randomBytes(6),x=>LINK_CHARS[x%LINK_CHARS.length]).join('');}while(links.has(code));
+  links.set(code,{method:b.method,finger:String(b.finger||'').slice(0,40),opened:false,result:null,at:Date.now(),touched:Date.now()});
+  return reply(res,200,{code});
+ }
+ const lm=p.match(/^\/api\/link\/([a-z0-9]{4,12})$/i);
+ if(lm){
+  const l=links.get(lm[1].toLowerCase());if(!l)return reply(res,404,{error:'This link has expired. Open the method again on your phone.'});l.touched=Date.now();
+  if(req.method==='GET')return reply(res,200,{method:l.method,finger:l.finger,opened:l.opened,result:l.result});
+  if(req.method==='PUT'){
+   let b={};try{b=JSON.parse((await read(req,2000)).toString('utf8')||'{}');}catch{return reply(res,400,{error:'Bad request.'});}
+   if(b.opened===true)l.opened=true;
+   if(b.result&&typeof b.result==='object'){
+    const r=b.result,num=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
+    l.result={id:l.method,circMm:num(r.circMm),us:num(r.us),color:['green','red','black'].includes(r.color)?r.color:'black',belowChart:r.belowChart===true,tooLarge:r.tooLarge===true};
+    l.opened=true;
+   }
+   return reply(res,200,{ok:true});
+  }
+ }
  const m=p.match(/^\/api\/session\/([a-f0-9-]+)(\/measure|\/activity|\/reset|\/validate|\/skip)?$/i);
  if(m){
   const s=sessions.get(m[1]);if(!s)return reply(res,404,{error:'This session has expired. Please start again.'});s.touched=Date.now();

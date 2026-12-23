@@ -1,0 +1,109 @@
+
+/* ---- calibration guide drawing (card, ring, paper strip) ---- */
+.velia-guide-steps.all li:last-child { opacity: 1; }
+.cg-fig { padding: 8px 12px; }
+.cg-svg { width: 100%; height: 100%; max-height: 240px; display: block; --lo: .76; --hi: 1.26; }
+.cg-ring { --lo: .72; --hi: 1.45; }
+.cg-outline { fill: rgba(47,107,255,.06); stroke: #2f6bff; stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.cg-size { transform-box: fill-box; transform-origin: center; animation: cg-size 7s ease-in-out infinite; }
+.cg-object { animation: cg-in 7s ease-in-out infinite; }
+.cg-line { animation: cg-line 7s ease-in-out infinite; }
+.cg-knob { animation: cg-knob 7s ease-in-out infinite; }
+.cg-strip .cg-knob { animation-name: cg-knob-strip; }
+.cg-check { transform-box: fill-box; transform-origin: center; animation: cg-check 7s ease-in-out infinite; }
+.cg-cap { font: 600 15px/1 Inter, system-ui, sans-serif; fill: #111; opacity: 0; animation: cg-cap 7s ease-in-out infinite; }
+.cg-c2 { animation-name: cg-cap2; }
+.cg-c3 { animation-name: cg-cap3; }
+@keyframes cg-in {
+  0% { transform: translate(120px,-46px) rotate(10deg); opacity: 0; }
+  12% { opacity: 1; }
+  24%, 92% { transform: translate(0,0) rotate(0); opacity: 1; }
+  100% { transform: translate(0,0) rotate(0); opacity: 0; }
+}
+@keyframes cg-size {
+  0%, 22% { opacity: 0; transform: scale(var(--lo)); }
+  27%, 44% { opacity: 1; transform: scale(var(--lo)); }
+  58%, 72% { opacity: 1; transform: scale(var(--hi)); }
+  84%, 94% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes cg-knob {
+  0%, 44% { transform: translateX(-26px); }
+  58%, 72% { transform: translateX(26px); }
+  84%, 100% { transform: translateX(0); }
+}
+@keyframes cg-knob-strip {
+  0%, 44% { transform: translateX(0); }
+  72%, 94% { transform: translateX(62px); }
+  100% { transform: translateX(0); }
+}
+@keyframes cg-line {
+  0%, 44% { transform: translateX(0); opacity: 0; }
+  27% { opacity: 1; }
+  72%, 94% { transform: translateX(158px); opacity: 1; }
+  100% { transform: translateX(158px); opacity: 0; }
+}
+@keyframes cg-check {
+  0%, 82% { opacity: 0; transform: scale(.4); }
+  88%, 94% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes cg-cap  { 0%, 24% { opacity: 0; } 28%, 42% { opacity: 1; } 46%, 100% { opacity: 0; } }
+@keyframes cg-cap2 { 0%, 46% { opacity: 0; } 50%, 70% { opacity: 1; } 74%, 100% { opacity: 0; } }
+@keyframes cg-cap3 { 0%, 76% { opacity: 0; } 80%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cg-object, .cg-knob, .cg-check, .cg-size, .cg-line, .cg-cap { animation: none; }
+  .cg-object, .cg-check, .cg-c3 { opacity: 1; }
+  .cg-line { transform: translateX(158px); }
+  .cg-knob { transform: translateX(0); }
+  .cg-strip .cg-knob { transform: translateX(62px); }
+}
+
+/* ---- paper strip how-to (4 scenes, 14 s loop) ---- */
+.cs .cs-s { opacity: 0; animation: cs-scene 18s ease-in-out infinite; }
+.cs .cs-s2 { animation-name: cs-scene2; }
+.cs .cs-s3 { animation-name: cs-scene3; }
+.cs .cs-s4 { animation-name: cs-scene4; }
+.cs-cap { font: 600 15px/1 Inter, system-ui, sans-serif; fill: #111; opacity: 0; animation: cs-scene 18s ease-in-out infinite; }
+.cs-c2 { animation-name: cs-scene2; } .cs-c3 { animation-name: cs-scene3; } .cs-c4 { animation-name: cs-scene4; }
+.cs-dot { opacity: 0; animation: cs-scene 18s ease-in-out infinite; }
+.cs-d2 { animation-name: cs-scene2; } .cs-d3 { animation-name: cs-scene3; } .cs-d4 { animation-name: cs-scene4; }
+@keyframes cs-scene  { 0% { opacity: 1; } 22% { opacity: 1; } 25%, 97% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes cs-scene2 { 0%, 24% { opacity: 0; } 27%, 47% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes cs-scene3 { 0%, 49% { opacity: 0; } 52%, 72% { opacity: 1; } 75%, 100% { opacity: 0; } }
+@keyframes cs-scene4 { 0%, 74% { opacity: 0; } 77%, 96% { opacity: 1; } 99%, 100% { opacity: 0; } }
+.cs-scissors { animation: cs-scissors 18s ease-in-out infinite; }
+@keyframes cs-scissors { 0%, 3% { transform: translateX(0); } 14% { transform: translateX(290px); } 100% { transform: translateX(290px); } }
+.cs-cut { animation: cs-cut 18s ease-in-out infinite; }
+@keyframes cs-cut { 0%, 14% { fill: #fff; transform: translateY(0); } 20%, 100% { fill: #fff; transform: translateY(-6px); filter: drop-shadow(0 4px 4px rgba(0,0,0,.18)); } }
+.cs-blue { animation: cs-blue 18s ease-in-out infinite; }
+@keyframes cs-blue { 0%, 80% { transform: translateX(0); } 90%, 100% { transform: translateX(178px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cs .cs-s, .cs-cap, .cs-dot, .cs-scissors, .cs-cut, .cs-blue { animation: none; }
+  .cs .cs-s4, .cs-c4, .cs-d4 { opacity: 1; }
+  .cs-blue { transform: translateX(178px); }
+}
+
+.cs-flat { animation: cs-flat 18s ease-in-out infinite; transform-box: fill-box; transform-origin: left center; }
+@keyframes cs-flat { 0%, 33% { opacity: 1; transform: scaleX(1); } 40%, 100% { opacity: 0; transform: scaleX(.35); } }
+.cs-wrapped { animation: cs-wrapped 18s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes cs-wrapped { 0%, 34% { opacity: 0; transform: scale(1.12); } 41%, 100% { opacity: 1; transform: scale(1); } }
+.cs-turn { animation: cs-turn 18s linear infinite; }
+@keyframes cs-turn { 0%, 28% { opacity: 0; stroke-dashoffset: 0; } 31% { opacity: 1; } 45% { opacity: 1; stroke-dashoffset: -56; } 48%, 100% { opacity: 0; stroke-dashoffset: -56; } }
+.cs-flap { filter: drop-shadow(0 2px 2px rgba(0,0,0,.22)); }
+.cs-ink { stroke-dasharray: 36; animation: cs-ink 18s ease-in-out infinite; }
+@keyframes cs-ink { 0%, 56% { stroke-dashoffset: 36; } 65%, 100% { stroke-dashoffset: 0; } }
+.cs-pen { animation: cs-pen 18s ease-in-out infinite; }
+@keyframes cs-pen {
+  0%, 52% { transform: translate(360px,112px); opacity: 0; }
+  55% { transform: translate(283px,137px); opacity: 1; }
+  65% { transform: translate(283px,171px); opacity: 1; }
+  71%, 100% { transform: translate(360px,150px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-flat, .cs-turn { animation: none; opacity: 0; }
+  .cs-wrapped { animation: none; opacity: 1; }
+  .cs-ink { animation: none; stroke-dashoffset: 0; }
+  .cs-pen { animation: none; opacity: 0; }
+}

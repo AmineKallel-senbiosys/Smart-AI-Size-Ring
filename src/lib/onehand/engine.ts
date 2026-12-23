@@ -15,6 +15,8 @@ export type FingerSize = {
   size: number | null;
   status: string;
   also: number | null;
+  /** where the finger sits inside its size band: 0 = smallest, 1 = largest (null when unknown) */
+  pos?: number | null;
 };
 
 export type OneHandSession = {
@@ -49,6 +51,11 @@ export type LiveCheck = {
   handBgDelta?: number;
   cardBgDelta?: number;
   light?: "dark" | "bright" | "ok";
+  /** fingers where a ring band is visible (the customer is wearing a ring) */
+  ringFingers?: FingerKey[];
+  ringMax?: number;
+  /** band score of each finger (for tuning: open the camera page with ?debug=1) */
+  ringScores?: Partial<Record<FingerKey, number>>;
   lightLevel?: number;
 };
 
@@ -59,7 +66,7 @@ function explain(status: number, text: string): string {
   if (ngrok) return `ngrok blocked this request (${ngrok[0]}). Check the ngrok dashboard for this error code.`;
   if (/ngrok/i.test(text)) return "ngrok showed its own page instead of the app. Reload the page and accept the ngrok notice.";
   if (status === 404 || status === 405 || status === 502 || status === 500)
-    return "The measurement service is not reachable. Start it with `npm run onehand` and try again.";
+    return `The measurement service is not reachable (HTTP ${status}${text ? ": " + text.replace(/\s+/g, " ").slice(0, 60) : ""}). Check that \`npm run onehand\` is running, then try again.`;
   return `The server returned an unexpected reply (HTTP ${status}${text ? ": " + text.replace(/\s+/g, " ").slice(0, 80) : ""}).`;
 }
 
@@ -119,6 +126,16 @@ export const publishDone = (id: string, finger?: FingerKey) => publishActivity(i
 /** The finger the phone chose, read from the activity of a session. */
 export function doneFinger(activity: { phase: string } | null | undefined): FingerKey | null {
   const m = activity?.phase.match(/^done:(thumb|index|middle|ring|little)$/);
+  return m ? (m[1] as FingerKey) : null;
+}
+
+/** Clear the measurement of a session (the phone is about to take a new photo for it). */
+export const resetSession = (id: string) => fetchJSON<OneHandSession>(`/api/session/${id}/reset`, { method: "POST" }, { timeoutMs: 8000 });
+
+/** The computer asks the phone to open its camera again ("pc:retake:middle"). */
+export const publishRetake = (id: string, finger: FingerKey) => publishActivity(id, `pc:retake:${finger}`);
+export function retakeFinger(activity: { phase: string } | null | undefined): FingerKey | null {
+  const m = activity?.phase.match(/^pc:retake:(thumb|index|middle|ring|little)$/);
   return m ? (m[1] as FingerKey) : null;
 }
 
@@ -349,20 +366,36 @@ export type SizeRow = {
 };
 
 /**
+ * Best fit, from the size table: inside its size band a finger is "comfortable" when it sits in the "ok" part of the band
+ * (the fit split of the table: 18% loose, 66% ok, 16% tight, so from 0.18 to 0.84 of the band). The finger closest to the
+ * middle of that zone is the best fit, whatever the size (US 6, 8, 10 or 12). A second finger is a best fit too when it is
+ * almost as close. No badge when no finger is in or very near the zone. The thumb is left out (least reliable measurement).
+ */
+const COMFORT_CENTER = 0.51;
+const BEST_MAX = 0.45; // farther than this from the middle of the zone = clearly loose or tight, never "best fit"
+const BEST_TIE = 0.08; // a second finger this close to the first one is a best fit as well (about 0.5 mm)
+function bestFingers(sizes: Record<FingerKey, FingerSize>): Set<FingerKey> {
+  const scored = FINGER_ORDER.filter((finger) => finger !== "thumb")
+    .map((finger) => ({ finger, r: sizes[finger] }))
+    .filter(({ r }) => r?.size != null && r.also == null && typeof r.pos === "number")
+    .map(({ finger, r }) => ({ finger, score: Math.abs((r.pos as number) - COMFORT_CENTER) }))
+    .sort((a, b) => a.score - b.score);
+  const best = new Set<FingerKey>();
+  if (scored.length === 0 || scored[0].score > BEST_MAX) return best;
+  best.add(scored[0].finger);
+  if (scored[1] && scored[1].score <= BEST_MAX && scored[1].score - scored[0].score <= BEST_TIE) best.add(scored[1].finger);
+  return best;
+}
+
+/**
  * Turns the service reply into the rows shown on phone and desktop.
- * "Best fit" marks the fingers that match the most common size among the four
- * fingers other than the thumb (the thumb is the least reliable measurement).
+ * "Best fit" marks the finger (or two fingers) closest to the comfort zone of the size table (see bestFingers).
  */
 export function sizeRows(session: OneHandSession): { hand: HandSide; rows: SizeRow[] } | null {
   const hand = (["right", "left"] as const).find((side) => session.sizes?.[side]);
   const sizes = hand ? session.sizes?.[hand] : null;
   if (!hand || !sizes) return null;
-  const counts = new Map<number, number>();
-  for (const finger of FINGER_ORDER) {
-    const s = sizes[finger]?.size;
-    if (finger !== "thumb" && s != null) counts.set(s, (counts.get(s) ?? 0) + 1);
-  }
-  const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? null;
+  const bestSet = bestFingers(sizes);
   const rows = FINGER_ORDER.map((finger): SizeRow => {
     const r = sizes[finger];
     const outOfRange = /-range$/.test(r?.status ?? "");
@@ -374,12 +407,11 @@ export function sizeRows(session: OneHandSession): { hand: HandSide; rows: SizeR
           : r?.status === "below-range"
             ? "US 6 is too big. We don't have your size."
             : r?.status === "not-measured"
-              ? "Not measured."
+              ? "Not measured. To wear your Velia on this finger, retake the photo."
               : "Outside sizes 6 to 12.";
     } else if (r.also != null) {
-      const lo = Math.min(r.size, r.also);
-      const hi = Math.max(r.size, r.also);
-      note = `Your size is ${lo} if you want it tight. For a comfortable and slightly loose fit that's 100% accurate, take ${hi}.`;
+      // between two sizes: the choice (snug or a little loose) is explained on the result screen, once another method was tried
+      note = "";
     }
     return {
       finger,
@@ -388,7 +420,7 @@ export function sizeRows(session: OneHandSession): { hand: HandSide; rows: SizeR
       display: r?.size != null ? (r.also != null ? `${Math.min(r.size, r.also)} or ${Math.max(r.size, r.also)}` : String(r.size)) : "–",
       between: r?.size != null && r.also != null ? [Math.min(r.size, r.also), Math.max(r.size, r.also)] : null,
       note,
-      bestFit: finger !== "thumb" && r?.size != null && r.size === top,
+      bestFit: bestSet.has(finger),
       outOfRange,
     };
   });

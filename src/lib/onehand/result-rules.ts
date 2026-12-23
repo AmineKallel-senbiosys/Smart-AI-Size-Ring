@@ -1,5 +1,5 @@
 /**
- * Result-screen message engine. It applies the rules R1 to R13 of ring-size-method-combinations.xlsx
+ * Result-screen message engine. It applies the rules R1 to R14 of ring-size-method-combinations.xlsx
  * (sheets "Rules" and "Message conventions") to what the customer measured, and returns the message to show
  * and the size it points to.
  *
@@ -23,6 +23,8 @@ export type RuleInput = {
     /** the odd size that was entered (5, 7, 9, 11) when it was rounded up to `us` */
     between?: number;
   }[];
+  /** false when every method has already been used: no message may then ask for "another method" (default true) */
+  more?: boolean;
 };
 
 export type RuleResult = {
@@ -76,10 +78,38 @@ type Measure = { id: RuleMethod; us: number };
 
 const result = (rule: string, message: string, size: number | null): RuleResult => ({ rule, message, size, tone: size != null ? "ok" : "check" });
 
+/** Same sentences, without the invitation to add another method (used when all methods are already done). */
+function withoutMore(text: string): string {
+  return text
+    .replace(/Add one more method to confirm your size\./, "Redo a measurement to confirm your size.")
+    .replace(/entered, redo a measurement, or add another method to break the tie\./, "entered, or redo a measurement.")
+    .replace(/, ([^,.]+), or add another method( to confirm your size)?\./g, ", or $1$2.")
+    .replace(/, add another method, or /g, ", or ")
+    .replace(/,? or add another method( to confirm your size)?\./g, ".")
+    .replace(/ or add another method\./g, ".");
+}
+
 export function ruleMessage(input: RuleInput): RuleResult {
+  const res = ruleCore(input);
+  return input.more === false ? { ...res, message: withoutMore(res.message) } : res;
+}
+
+function ruleCore(input: RuleInput): RuleResult {
   const { camera } = input;
   const sized = input.others.filter((o) => o.us != null).map((o) => ({ id: o.id as RuleMethod, us: o.us as number, between: o.between }));
   const outside = input.others.filter((o) => o.us == null);
+
+  // ---- R14: the two precise methods (jeweler and sizing kit) disagree by 1 size: nobody can say which one is right
+  const jeweler = sized.find((m) => m.id === "known");
+  const kit = sized.find((m) => m.id === "kit");
+  if (jeweler && kit && steps(jeweler.us, kit.us) === 1) {
+    const big = Math.max(jeweler.us, kit.us);
+    return result(
+      "R14",
+      `${cap(OWN.known)} says US ${jeweler.us} and ${OWN.kit} says US ${kit.us}. We recommend US ${big}: Velia is designed to be worn comfortably, even slightly loose. If you prefer, check both sizes and enter the right one.`,
+      big,
+    );
+  }
 
   // ---- nothing usable besides the camera
   if (sized.length === 0) {
@@ -211,8 +241,12 @@ function twoSizes(lo: number, hi: number, sized: (Measure & { between?: number }
         return result("R7", `${cap(OWN[m.id])} (US ${m.between}) falls between your photo's two sizes (${pair}). We recommend US ${hi}. ${COMFORT_LINE}`, hi);
       }
       if (isPrecise(m.id) || m.us === hi) return result("R7", `Your photo and ${OWN[m.id]} agree on US ${m.us}. We recommend US ${m.us}.`, m.us);
-      // a less precise method on the smaller size: the bigger one is recommended
-      return result("R7", `Your photo says ${pair}, and ${OWN[m.id]} says US ${m.us}. We recommend US ${hi}. ${COMFORT_LINE}`, hi);
+      // a less precise method (ring, paper strip) on the smaller size: two measures point to it, so it wins; the customer can still choose the looser one
+      return result(
+        "R7",
+        `Your photo says ${pair}, and ${OWN[m.id]} says US ${m.us}. We recommend US ${lo}. Take US ${lo} if you like a snug fit, or US ${hi} if you like it a little loose. ${COMFORT_LINE}`,
+        lo,
+      );
     }
     if (outsideBy(m.us) === 1) {
       if (isPrecise(m.id) && m.us > hi) {
@@ -271,4 +305,44 @@ function twoSizes(lo: number, hi: number, sized: (Measure & { between?: number }
 
   // D) anything else
   return result("R8-D", `Your measurements give different sizes. Check the sizes you entered, redo a measurement, or add another method. ${KIT_LINE}`, null);
+}
+
+/* ------------------------------ methods page (short headline) ------------------------------ */
+
+/**
+ * The headline of the "choose a method" page, once at least one other method was measured.
+ * It follows the same rules as the result screen (it asks ruleMessage which case we are in)
+ * but says it in a shorter, clearer way and tells what to do next. The result screen is not touched.
+ * `more`: false when every method has been used (nothing left to add).
+ */
+export function hubHeadline(input: RuleInput): { lead: string; accent: string } {
+  const more = input.more !== false;
+  const res = ruleMessage({ camera: input.camera, others: input.others });
+  const sizes: number[] = [];
+  if (input.camera) sizes.push(input.camera.lo, input.camera.hi);
+  for (const m of input.others) if (m.us != null) sizes.push(m.us);
+  const distinct = [...new Set(sizes)].sort((a, b) => a - b);
+  const used = (input.camera ? 1 : 0) + input.others.length;
+
+  if (res.rule === "R14") {
+    const known = input.others.find((m) => m.id === "known");
+    const kit = input.others.find((m) => m.id === "kit");
+    return { lead: `Your jeweler's size says US ${known?.us} and your sizing kit says US ${kit?.us}.`, accent: `We recommend US ${res.size}, or check both sizes.` };
+  }
+  if (res.rule === "R13") {
+    return { lead: `Your methods give ${distinct.length} different sizes (${usList(distinct)}).`, accent: "Check your entries or redo a measurement." };
+  }
+  if (res.rule === "R10") {
+    return { lead: "One size is outside our range (US 6 to 12).", accent: more ? "Redo it, add another method, or try another finger." : "Redo it, or try another finger." };
+  }
+  if (res.size != null) {
+    const only = input.others.length === 1 && !input.camera ? input.others[0] : null;
+    if (used === 1 && only) return { lead: `${cap(OWN[only.id])} says US ${only.us}.`, accent: more ? "Confirm it with another method." : "See your table." };
+    const lead = distinct.length === 1 ? `All your methods agree on US ${res.size}.` : `We recommend US ${res.size}.`;
+    return { lead, accent: more ? "Finish now, or confirm with one more method." : "That's every method. See your table." };
+  }
+  return {
+    lead: distinct.length > 0 ? `Your sizes don't match yet (${usList(distinct)}).` : "We can't recommend a size yet.",
+    accent: more ? "Redo a measurement, or add another method." : "Check your entries or redo a measurement.",
+  };
 }

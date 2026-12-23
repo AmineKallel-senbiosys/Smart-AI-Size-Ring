@@ -10,6 +10,8 @@ function localNetworkHosts(): string[] {
 }
 
 const nextConfig: NextConfig = {
+  // Next's proxy gives up after 30 s by default ("socket hang up"); the first measurement after a restart loads the vision models and takes longer.
+  experimental: { proxyTimeout: 300_000 },
   allowedDevOrigins: [
     ...localNetworkHosts(),
     "192.168.0.0/16",
@@ -30,6 +32,8 @@ const nextConfig: NextConfig = {
       { source: "/api/inspect", destination: `${service}/api/inspect` },
       { source: "/api/session", destination: `${service}/api/session` },
       { source: "/api/session/:path*", destination: `${service}/api/session/:path*` },
+      { source: "/api/link", destination: `${service}/api/link` },
+      { source: "/api/link/:code", destination: `${service}/api/link/:code` },
     ];
   },
   serverExternalPackages: ["@huggingface/transformers", "sharp", "onnxruntime-node"],

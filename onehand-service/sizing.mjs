@@ -60,7 +60,7 @@ export function sizesFromViews(views,forced=null){
   const widths=used.map(v=>v[f]).filter(valid);
   if(!widths.length){result[f]={size:null,status:'not-measured'};continue;}
   const width=widths.reduce((a,b)=>a+b,0)/widths.length,c=Math.PI*width-params.offsets[f],size=sizeForCircumference(c,params);
-  result[f]=size?borderlineFirst(c,size,params,forced?.borderlineMm):{size:null,status:c<params.u6-(params.u8-params.u6)?'below-range':'above-range'};
+  result[f]=size?{...borderlineFirst(c,size,params,forced?.borderlineMm),circ:c}:{size:null,status:c<params.u6-(params.u8-params.u6)?'below-range':'above-range'};
  }
  return result;
 }
@@ -94,6 +94,9 @@ export const oneHandEdited=()=>{const e=oneHandEditedBy();return e.male||e.femal
 export const sizesForOneHand=(back,gender)=>{
  const r=sizesFromViews({back},ONEHAND[gender]||ONEHAND.male);
  for(const f of FINGERS){const x=r[f];if(!x||x.size==null)continue;
-  if(x.also!=null){const band=x.also,neighbour=x.size;x.size=band;x.also=neighbour>band?neighbour:null;x.fit=null;}}
+  if(x.also!=null){const band=x.also,neighbour=x.size;x.size=band;x.also=neighbour>band?neighbour:null;x.fit=null;}
+  // where the finger sits inside its size band, 0 (smallest) to 1 (largest): the app uses it to find the best fit
+  const p=ONEHAND[gender]||ONEHAND.male,E=[2*p.u6-p.u8,p.u6,p.u8,p.u10,p.u12],i=CONFIG.sizes.indexOf(x.size);
+  x.pos=i>=0&&Number.isFinite(x.circ)?Math.round(((x.circ-E[i])/(E[i+1]-E[i]))*1000)/1000:null;}
  return r;
 };

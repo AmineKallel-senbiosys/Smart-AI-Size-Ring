@@ -4,7 +4,6 @@
 .oh-guide-cap { margin: 0; font-size: 13px; line-height: 18px; color: #808080; }
 .oh-guide-actions { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .oh-guide-btn { height: 44px; padding: 0 24px; border-radius: 22px; background: #000; color: #fff; font-size: 14px; font-weight: 500; cursor: pointer; }
-.oh-guide-btn:hover { background: #222; }
 .oh-guide-again { margin-top: 12px; font-size: 13px; line-height: 18px; color: #4a4a4a; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: 0; }
 .oh-guide-again:hover { color: #000; }
 

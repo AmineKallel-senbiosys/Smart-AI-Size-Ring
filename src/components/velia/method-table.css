@@ -19,7 +19,6 @@
 .vt-conf.risk { background: #fff2dc; color: #8a5a00; }
 .vt-act { height: 32px; border-radius: 16px; background: #fff; border: 1px solid #d9d9d9; font-size: 13px; font-weight: 500; cursor: pointer; }
 .vt-row.on .vt-act { background: #f3f3f3; }
-.vt-act:hover { border-color: #000; }
 .vt-note { margin: 0; padding: 10px 14px; border-radius: 14px; font-size: 13px; line-height: 18px; }
 .vt-note.sure { background: var(--blue-bg); color: var(--blue); }
 .vt-note.risk { background: #fff2dc; color: #8a5a00; }
@@ -77,7 +76,6 @@
 @keyframes oh-spin { to { transform: rotate(360deg); } }
 
 .vt-info { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 8px; vertical-align: middle; border-radius: 50%; border: 1.5px solid var(--blue); background: #fff; color: var(--blue); font: italic 700 13px/1 Georgia, serif; cursor: pointer; padding: 0; }
-.vt-info:hover { background: var(--blue); color: #fff; }
 .velia-info { padding: 32px 28px 24px; text-align: left; gap: 0; }
 .velia-info h2 { margin: 0 0 8px; font-size: 22px; line-height: 28px; font-weight: 500; letter-spacing: -.4px; }
 .velia-info > p { margin: 0 0 14px; font-size: 14px; line-height: 20px; color: #606060; }
@@ -94,3 +92,168 @@
 .vt-rule { margin: 14px auto 6px; max-width: 640px; padding: 14px 20px; border-radius: 16px; font-size: 17px; line-height: 24px; font-weight: 500; letter-spacing: -.2px; text-align: center; box-shadow: inset 0 0 0 1.5px currentColor; }
 .vt-rule .vt-info { margin-left: 8px; vertical-align: middle; }
 @media (max-width: 640px) { .vt-rule { font-size: 15px; line-height: 21px; padding: 12px 14px; } }
+
+/* ===== Result screen: Figma 4658:22336 ===== */
+.vt-result .velia-res .cap { font-size: 14px; line-height: 18px; font-weight: 400; color: #000; margin: 0; }
+.velia-result.vt-result .velia-res .big, .velia-result.vt-result .velia-res .big.two { font-size: 80px; line-height: 64px; letter-spacing: -2.4px; font-weight: 500; margin: 12px 0 0; }
+.vt-rule { margin: 8px auto 0; max-width: 426px; padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: 20px; line-height: 28px; font-weight: 400; letter-spacing: -.4px; text-align: center; }
+.vt-rule.sure { color: #005cff; background: none; }
+.vt-rule.risk { color: #da5000; background: none; }
+.vt-result .velia-res .meta { margin: 8px 0 0; font-size: 14px; line-height: 18px; color: #808080; }
+.vt-exchange { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; box-sizing: border-box; height: 40px; margin: 12px auto 0; padding: 0 16px; border-radius: 28px; background: #f3f3f3; font-size: 14px; line-height: 18px; font-weight: 500; color: #000; }
+.vt-exchange svg { flex: none; }
+.vt-result .vt { flex: 1 1 0; min-height: 0; margin-top: 28px; padding: 2px; }
+.vt-compact .vt-table { gap: 4px; }
+.vt-compact .vt-row { height: 48px; min-height: 48px; box-sizing: border-box; padding: 0 8px 0 52px; border-radius: 24px; border: 1.5px solid transparent; grid-template-columns: 120px 72px max-content minmax(0, 1fr); column-gap: 16px; }
+.vt-compact .vt-row.on { background: #fff; border-color: #000; box-shadow: none; }
+.vt-compact .vt-radio, .vt-compact .vt-check { position: absolute; left: 10.5px; top: 50%; transform: translateY(-50%); }
+.vt-compact .vt-name b { font-size: 14px; line-height: 18px; font-weight: 500; }
+.vt-compact .vt-size { font-size: 14px; line-height: 18px; font-weight: 500; letter-spacing: 0; }
+.vt-compact .vt-conf { height: 24px; padding: 0 10px; font-size: 12px; line-height: 16px; font-weight: 400; box-sizing: border-box; }
+.vt-compact .vt-conf.sure { background: #e8f0ff; color: #005cff; }
+.vt-compact .vt-conf.risk { background: #fff; color: #808080; }
+.vt-compact .vt-row.on .vt-conf.risk { background: #f3f3f3; }
+.vt-compact .vt-act { height: 32px; padding: 0 16px; border: 0; border-radius: 16px; background: #fff; font-size: 12px; line-height: 16px; font-weight: 500; }
+.vt-compact .vt-row.on .vt-act { background: #f3f3f3; }
+.vt-acts { gap: 4px; }
+@media (max-width: 640px) {
+  .vt-compact .vt-row { grid-template-columns: 76px 56px max-content minmax(0, 1fr); column-gap: 8px; }
+  .vt-rule { font-size: 17px; line-height: 24px; padding: 0; }
+}
+
+/* second line of the message (comfort / sizing kit sentence): smaller, so the table keeps its room */
+.vt-rule .vt-sub { display: block; margin-top: 4px; font-size: 13px; line-height: 18px; letter-spacing: 0; opacity: .85; }
+.vt-rule .vt-info { vertical-align: baseline; }
+/* the more methods there are, the smaller the top part gets (3 rows, 4 rows, 5 rows) */
+.velia-result[data-rows="3"] .velia-res .big, .velia-result[data-rows="3"] .velia-res .big.two { font-size: 64px; line-height: 52px; margin-top: 8px; }
+.velia-result[data-rows="3"] .vt-rule { font-size: 17px; line-height: 23px; margin-top: 6px; }
+.velia-result[data-rows="3"] .vt-exchange { margin-top: 8px; height: 36px; }
+.velia-result[data-rows="3"] .vt { margin-top: 20px; }
+.velia-result[data-rows="4"] .velia-res .big, .velia-result[data-rows="4"] .velia-res .big.two,
+.velia-result[data-rows="5"] .velia-res .big, .velia-result[data-rows="5"] .velia-res .big.two { font-size: 52px; line-height: 44px; margin-top: 6px; }
+.velia-result[data-rows="4"] .vt-rule, .velia-result[data-rows="5"] .vt-rule { font-size: 15px; line-height: 20px; margin-top: 4px; }
+.velia-result[data-rows="4"] .vt-rule .vt-sub, .velia-result[data-rows="5"] .vt-rule .vt-sub { font-size: 12px; line-height: 16px; margin-top: 2px; }
+.velia-result[data-rows="4"] .velia-res .meta, .velia-result[data-rows="5"] .velia-res .meta { margin-top: 4px; }
+.velia-result[data-rows="4"] .vt-exchange, .velia-result[data-rows="5"] .vt-exchange { margin-top: 6px; height: 32px; }
+.velia-result[data-rows="4"] .vt, .velia-result[data-rows="5"] .vt { margin-top: 12px; }
+.velia-result[data-rows="4"] .vt-compact .vt-row, .velia-result[data-rows="5"] .vt-compact .vt-row { height: 44px; min-height: 44px; }
+.velia-result[data-rows="4"] .vt-compact .vt-table, .velia-result[data-rows="5"] .vt-compact .vt-table { gap: 3px; }
+
+/* Retake (QR code): the same white space under the QR code as above it (40 px) */
+.velia-retake-card { padding-bottom: 40px; }
+.velia-retake-card .oh-center { flex: none; min-height: auto; }
+@media (max-width: 820px) { .velia-retake-card { padding-bottom: 0; } .velia-retake-card .oh-center { flex: 1; min-height: 0; } }
+
+/* Continue on your computer (phone): short link + share buttons */
+.vl-box { display: flex; align-items: center; gap: 8px; margin-top: 20px; padding: 8px 8px 8px 20px; border-radius: 28px; background: #f3f3f3; }
+.vl-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; line-height: 20px; font-weight: 500; text-align: left; }
+.vl-copy { flex: none; height: 40px; padding: 0 20px; border-radius: 20px; background: #000; color: #fff; font-size: 14px; font-weight: 500; }
+.vl-copy:disabled { opacity: .4; }
+.vl-share { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.vl-btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border-radius: 20px; background: #f3f3f3; color: #000; font-size: 14px; font-weight: 500; text-decoration: none; }
+.vl-btn.off { opacity: .4; pointer-events: none; }
+.vl-btn:disabled { opacity: .4; }
+.vl-status { margin: 20px 0 0; font-size: 14px; line-height: 18px; color: #808080; text-align: center; }
+.vl-status.on { color: #005cff; }
+.vl-local { display: block; margin: 12px auto 0; }
+.vl-done { margin: 24px 0 0; text-align: center; font-size: 64px; line-height: 64px; letter-spacing: -1.9px; font-weight: 500; }
+
+/* share screen: Copy link + Send */
+.vl-box { padding: 14px 20px; }
+.vl-actions { display: flex; gap: 8px; margin-top: 12px; }
+.vl-actions .vl-btn { flex: 1; gap: 8px; height: 48px; border-radius: 24px; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; }
+.vl-btn.dark { background: #000; color: #fff; }
+.vl-btn.dark:disabled { opacity: .4; }
+
+/* Retake (QR code): more white space under the QR, like between the text and the QR */
+.velia-retake-card { padding-bottom: 56px; }
+
+/* ===== Result table on a phone: same design as the computer, rows that fit every screen ===== */
+@media (max-width: 820px) {
+  .vt-result .vt { justify-content: flex-start; margin-top: 20px; }
+  .vt-compact .vt-row, .velia-result[data-rows="4"] .vt-compact .vt-row, .velia-result[data-rows="5"] .vt-compact .vt-row { height: auto; min-height: 56px; padding: 8px 8px 8px 46px; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto; column-gap: 10px; row-gap: 4px; align-content: center; }
+  .vt-compact .vt-radio, .vt-compact .vt-check { left: 10px; }
+  .vt-compact .vt-name { grid-column: 1; grid-row: 1; }
+  .vt-compact .vt-conf { grid-column: 1; grid-row: 2; justify-self: start; }
+  .vt-compact .vt-size { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right; }
+  .vt-compact .vt-row > .vt-act, .vt-compact .vt-row > .vt-acts, .vt-compact .vt-row > span:last-child:not(.vt-conf):not(.vt-size):not(.vt-name) { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+  .vt-acts { flex-direction: column; align-items: stretch; gap: 4px; }
+  .vt-compact .vt-act { height: 28px; padding: 0 14px; white-space: nowrap; }
+  .vt-compact .vt-size.dim { font-size: 12px; max-width: 96px; line-height: 16px; }
+}
+@media (max-width: 820px) { .vt-compact .vt-row > span:empty { display: none; } }
+
+/* Result table on a phone (v2): name | size in the middle | button; the Camera buttons sit side by side on the second line */
+@media (max-width: 820px) {
+  .vt-compact .vt-row, .velia-result[data-rows="4"] .vt-compact .vt-row, .velia-result[data-rows="5"] .vt-compact .vt-row { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; }
+  .vt-compact .vt-name { grid-column: 1; grid-row: 1; }
+  .vt-compact .vt-size { grid-column: 2; grid-row: 1; justify-self: center; text-align: center; align-self: center; }
+  .vt-compact .vt-conf { grid-column: 1; grid-row: 2; justify-self: start; }
+  .vt-compact .vt-row > .vt-act { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+  .vt-compact .vt-row > .vt-acts { grid-column: 2 / -1; grid-row: 2; justify-self: end; flex-direction: row; align-items: center; gap: 4px; }
+}
+
+/* Result table on a phone (v3): fixed grid areas. Line 1: name | size (middle) | Edit. Camera: its two buttons on line 2, right. */
+@media (max-width: 820px) {
+  .vt-result .vt-compact .vt-row { display: grid; grid-template-columns: minmax(0, 1fr) 76px auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; row-gap: 4px; }
+  .vt-result .vt-compact .vt-row > .vt-name { grid-area: 1 / 1 / 2 / 2; }
+  .vt-result .vt-compact .vt-row > .vt-size { grid-area: 1 / 2 / 2 / 3; justify-self: center; text-align: center; align-self: center; }
+  .vt-result .vt-compact .vt-row > .vt-conf { grid-area: 2 / 1 / 3 / 2; justify-self: start; }
+  .vt-result .vt-compact .vt-row > .vt-act { grid-area: 1 / 3 / 3 / 4; align-self: center; justify-self: end; }
+  .vt-result .vt-compact .vt-row.cam > .vt-acts { grid-area: 2 / 2 / 3 / 4; justify-self: end; align-self: center; flex-direction: row; gap: 4px; }
+  .vt-result .vt-compact .vt-row.cam { padding-top: 8px; padding-bottom: 8px; }
+  /* camera size: line 1, middle, the buttons never cover it */
+  .vt-result .vt-compact .vt-row.cam > .vt-size { grid-area: 1 / 2 / 2 / 4; justify-self: center; }
+}
+
+/* Result table on a phone (v4): line 1 = name | Edit; line 2 = badge | size (middle) | camera buttons. Name and size use the same font. */
+@media (max-width: 820px) {
+  .vt-result .vt-compact .vt-row { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-rows: auto auto; row-gap: 6px; }
+  .vt-result .vt-compact .vt-row > .vt-name { grid-area: 1 / 1 / 2 / 3; }
+  .vt-result .vt-compact .vt-row > .vt-conf { grid-area: 2 / 1 / 3 / 2; justify-self: start; }
+  .vt-result .vt-compact .vt-row > .vt-size,
+  .vt-result .vt-compact .vt-row.cam > .vt-size { grid-area: 2 / 2 / 3 / 3; justify-self: center; align-self: center; text-align: center; }
+  .vt-result .vt-compact .vt-row > .vt-act { grid-area: 1 / 3 / 3 / 4; align-self: center; justify-self: end; }
+  .vt-result .vt-compact .vt-row.cam > .vt-acts { grid-area: 2 / 3 / 3 / 4; justify-self: end; align-self: center; }
+  .vt-result .vt-compact .vt-row > .vt-name b,
+  .vt-result .vt-compact .vt-row > .vt-size { font-family: inherit; font-size: 15px; line-height: 20px; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
+}
+
+/* Result table on a phone (v5): columns 1fr | size | 1fr. Name+badge left, size centred in the middle, Edit right.
+   Camera: size on line 1 (middle), badge + Retake/Change finger on line 2 — nothing ever sits under the buttons. */
+@media (max-width: 820px) {
+  .vt-result.vt-result.vt-result .vt-compact .vt-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 8px; row-gap: 6px; box-sizing: border-box; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row > .vt-name { grid-area: 1 / 1 / 2 / 2; min-width: 0; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row > .vt-conf { grid-area: 2 / 1 / 3 / 2; justify-self: start; white-space: nowrap; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row > .vt-size { grid-area: 1 / 2 / 3 / 3; justify-self: center; align-self: center; text-align: center; margin: 0; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row > .vt-act { grid-area: 1 / 3 / 3 / 4; justify-self: end; align-self: center; margin: 0; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-size { grid-area: 1 / 2 / 2 / 3; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-acts { grid-area: 2 / 2 / 3 / 4; justify-self: end; align-self: center; flex-direction: row; align-items: center; gap: 4px; margin: 0; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-acts .vt-act { height: 28px; padding: 0 10px; font-size: 12px; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row > .vt-name b,
+  .vt-result.vt-result.vt-result .vt-compact .vt-row > .vt-size { font-family: inherit; font-size: 15px; line-height: 20px; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
+}
+
+/* Result table on a phone (v6, responsive): one line = name | size (next to the name) | button(s) on the right; badge on line 2.
+   Column widths scale with the table width (container units). On very narrow tables the Camera buttons drop to line 2. */
+@media (max-width: 820px) {
+  .vt-result .vt { container-type: inline-size; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row { grid-template-columns: clamp(80px, 26cqw, 112px) auto minmax(0, 1fr); column-gap: clamp(6px, 3cqw, 14px); }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row > .vt-name { grid-area: 1 / 1 / 2 / 2; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row > .vt-conf { grid-area: 2 / 1 / 3 / 3; justify-self: start; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row > .vt-size,
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-size { grid-area: 1 / 2 / 2 / 3; justify-self: start; align-self: center; text-align: left; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row > .vt-act { grid-area: 1 / 3 / 2 / 4; justify-self: end; align-self: center; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-acts { grid-area: 1 / 3 / 2 / 4; justify-self: end; align-self: center; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-acts .vt-act { height: 28px; padding: 0 clamp(7px, 2.6cqw, 11px); font-size: clamp(11px, 3.3cqw, 13px); }
+}
+@container (max-width: 349px) {
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-acts { grid-area: 2 / 2 / 3 / 4; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-conf { grid-area: 2 / 1 / 3 / 2; }
+}
+@container (max-width: 299px) {
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-conf { font-size: 11px; padding: 3px 8px; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-acts .vt-act { padding: 0 7px; font-size: 11px; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-acts { grid-area: 2 / 1 / 3 / 4; justify-self: end; }
+  .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-conf { grid-area: 2 / 1 / 3 / 2; }
+}

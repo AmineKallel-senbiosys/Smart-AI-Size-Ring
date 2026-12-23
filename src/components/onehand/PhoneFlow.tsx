@@ -17,6 +17,8 @@ import {
   preFrameDue,
   publishActivity,
   publishDone,
+  resetSession,
+  retakeFinger,
   sizeRows,
   type FingerKey,
   type HandSide,
@@ -86,7 +88,7 @@ async function takeFrame(track: MediaStreamTrack, video: HTMLVideoElement) {
 /** Figma phone frames are 393 x 740: lay them out in that space and scale it to the real screen. */
 const DESIGN_W = 393;
 const DESIGN_H = 740;
-const PHONE_INTRO_SRC = "/velia/phone-intro.jpg";
+const PHONE_INTRO_SRC = "/velia/phone-intro.jpg?v=2";
 const PHONE_THUMB_SRC = "/velia/card-s.png";
 
 function useStage() {
@@ -178,6 +180,8 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
   }, [phase, session, initialFinger]);
   const [examples, setExamples] = useState(false);
   const [sentToDesktop, setSentToDesktop] = useState(false);
+  // the computer chose a finger / pressed Continue: the phone hands over ("Let's continue on your computer")
+  const [pcTook, setPcTook] = useState<FingerKey | null>(null);
   const [cardClipPath, setCardClipPath] = useState<string | null>(null);
   const [wrongHand, setWrongHand] = useState<HandSide | null>(null);
   // retake: the hand in front of the camera is not the one measured the first time
@@ -187,13 +191,17 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
   const [bgIssue, setBgIssue] = useState<"hand" | "card" | "both" | "cardMissing" | null>(null);
   // the room is too dark or too bright
   const [lightIssue, setLightIssue] = useState<"dark" | "bright" | null>(null);
+  // a ring is visible on the hand: it must come off before the photo
+  const [ringIssue, setRingIssue] = useState<FingerKey[] | null>(null);
+  // ?debug=1 on the camera page: show what the ring check sees (for tuning)
+  const [ringDebug, setRingDebug] = useState<string | null>(null);
   const expectedHandRef = useRef<HandSide | null>(null);
 
   const stage = useStage();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  // 2 good checks in a row, 3 s countdown, and a check may be up to 7 s old: over a tunnel (ngrok) one check takes 2 to 4 s
-  const gateRef = useRef(new AutoCaptureGate(2, 3000, 7000));
+  // one fully good check (all 3 green points) starts the 3 s countdown at once, and a check may be up to 7 s old: over a tunnel (ngrok) one check takes 2 to 4 s
+  const gateRef = useRef(new AutoCaptureGate(1, 3000, 7000));
   const levelRef = useRef<Level | null>(null);
   const observedAtRef = useRef(-Infinity);
   const noSensorRef = useRef(false);
@@ -253,6 +261,10 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
     let lowHand = 0;
     let lowCard = 0;
     let badLight = 0;
+    let ringHits = 0;
+    let ringClear = 0;
+    let ringOn = false;
+    let ringList: FingerKey[] = [];
     let cardMisses = 0;
     let maxSide = 960;
     let lastVideoTime = -1;
@@ -431,6 +443,32 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
         // hand found but no card for ~4.5 s in a row: very often the card blends into a similar or patterned table
         cardMisses = check.hand && !check.card ? cardMisses + 1 : 0;
         badLight = check.light && check.light !== "ok" ? (badLight > 0 ? badLight + 1 : 1) : 0;
+        // a ring on 2 checks in a row = alert; 2 clean checks in a row = gone (one noisy check never flips it)
+        if (!check.hand) {
+          ringHits = 0;
+          ringClear = 0;
+          ringOn = false;
+        } else if (check.ringFingers) {
+          if (check.ringFingers.length > 0) {
+            ringHits++;
+            ringClear = 0;
+            ringList = check.ringFingers;
+          } else {
+            ringClear++;
+            ringHits = 0;
+          }
+          if (ringHits >= 2) ringOn = true;
+          if (ringClear >= 2) ringOn = false;
+        }
+        const ring = !wrong && ringOn;
+        if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug")) {
+          setRingDebug(
+            check.ringScores
+              ? Object.entries(check.ringScores).map(([f, v]) => `${f} ${v}`).join(" · ")
+              : check.hand ? "ring check: no data (restart npm run onehand)" : "ring check: no hand",
+          );
+        }
+        setRingIssue(ring ? ringList : null);
         const light = !wrong && badLight >= 2 && check.light && check.light !== "ok" ? check.light : null;
         setLightIssue(light);
         const bg =
@@ -440,7 +478,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
               : cardMisses >= 3 ? "cardMissing" : null
             : null;
         setBgIssue(bg);
-        const flags: [boolean, boolean, boolean] = wrong || bg || light
+        const flags: [boolean, boolean, boolean] = wrong || bg || light || ring
           ? [false, false, false]
           : [
               check.hand === true && check.card === true && check.framed === true && check.resolutionOK === true,
@@ -456,7 +494,9 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
         setLiveMessage(
           wrong
             ? `This is your ${wrong} hand, but you chose your ${expected} hand.`
-            : light
+            : ring
+              ? ringList.length > 0 ? `You have a ring on your ${ringList[0] === "thumb" ? "thumb" : `${ringList[0]} finger`}. Please remove it.` : "You have a ring on. Please remove it."
+              : light
               ? light === "dark" ? "Too dark. Turn on a light." : "Too bright. Avoid direct light and glare."
               : bg
               ? bg === "cardMissing" ? "Card not detected. Use a plain, different-color table." : "Change the background to a different color."
@@ -472,6 +512,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
         setWrongHand(null);
         setBgIssue(null);
         setLightIssue(null);
+        setRingIssue(null);
         const detail = e instanceof Error ? e.message.slice(0, 200) : "";
         setLiveMessage(`Live check unavailable${detail ? `: ${detail}` : ""}. Retrying automatically.`);
       } finally {
@@ -513,6 +554,49 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
   };
 
   /* ------------------------------ screens ------------------------------ */
+
+  /* phone-only result page: watch whether the computer takes over */
+  useEffect(() => {
+    if (phase !== "result" || !sessionId || onDone || test) return;
+    let stop = false;
+    let baseline: number | null = null;
+    const check = () =>
+      getSession(sessionId)
+        .then((next) => {
+          if (stop) return;
+          const at = next.activity?.at ?? 0;
+          if (baseline == null) {
+            baseline = at; // what was already there before this page: never counts
+            return;
+          }
+          const again = retakeFinger(next.activity);
+          if (again && at > baseline) {
+            // the computer asked for a new photo of this finger: open the camera at once, no QR code
+            stop = true;
+            baseline = at;
+            resetSession(sessionId)
+              .then((fresh) => {
+                setSession(fresh);
+                setSelected(again);
+                setPcTook(null);
+                setSentToDesktop(false);
+                setError(null);
+                void start();
+              })
+              .catch(() => {});
+            return;
+          }
+          const m = next.activity?.phase.match(/^pc:(thumb|index|middle|ring|little)$/);
+          if (m && at > baseline) setPcTook(m[1] as FingerKey);
+        })
+        .catch(() => {});
+    check();
+    const timer = setInterval(check, 2000);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, [phase, sessionId, onDone, test]);
 
   if (phase === "loading") {
     return (
@@ -571,6 +655,27 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
 
   if (phase === "result") {
     const view = session ? sizeRows(session) : null;
+    if (view && !onDone && !test && (pcTook || sentToDesktop)) {
+      const row = view.rows.find((item) => item.finger === (pcTook ?? selected));
+      return (
+        <div className="oh-phone oh-phone-center oh-handoff">
+          <span className="oh-handoff-icon" aria-hidden>
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <rect x="6" y="9" width="28" height="18" rx="3" stroke="currentColor" strokeWidth="2" />
+              <path d="M14 33h12M20 27v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </span>
+          <h1 className="oh-p-title">Your size is ready.<br />Let&apos;s finish on your computer.</h1>
+          {row && row.size != null && (
+            <p className="oh-handoff-size">
+              {row.display}
+              <span>{row.label}</span>
+            </p>
+          )}
+          <p className="oh-p-sub">The big screen is where you confirm your fit and lock in your perfect Velia. Your next step is waiting there.</p>
+        </div>
+      );
+    }
     if (!view) {
       return (
         <div className="oh-phone oh-phone-center">
@@ -644,11 +749,12 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
                   <span className="ohr-finger">{row.label}</span>
                   <span className={`ohr-note ${row.outOfRange ? "warn" : ""}`}>
                     {row.between
-                      ? `${row.between[0]} can be tight, ${row.between[1]} should be comfortable.`
+                      ? ""
                       : row.size == null
                         ? row.outOfRange ? "Outside our sizes." : "Not measured."
                         : "Should feel comfortable."}
                   </span>
+                  {row.bestFit && !row.between && <em className="oh-best">Best fit</em>}
                   <span className={`velia-radio ohr-radio ${on ? "on" : ""}`} aria-hidden />
                 </button>
               );
@@ -701,7 +807,18 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
             </span>
           </div>
         )}
-        {!wrongHand && lightIssue && (
+        {ringDebug && <div className="ohc-ringdebug">{ringDebug}</div>}
+        {!wrongHand && ringIssue && (
+          <div className="ohc-wrong bg ring" role="alert">
+            <b>You have a ring on</b>
+            <span>
+              {ringIssue.length > 0
+                ? `Please remove the ring on your ${ringIssue.map((f) => (f === "thumb" ? "thumb" : `${f} finger`)).join(" and ")}, then show your hand again.`
+                : "Please remove your ring, then show your hand again."}
+            </span>
+          </div>
+        )}
+        {!wrongHand && !ringIssue && lightIssue && (
           <div className="ohc-wrong bg" role="alert">
             <b>{lightIssue === "dark" ? "Not enough light" : "Too much light"}</b>
             <span>
@@ -711,13 +828,13 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
             </span>
           </div>
         )}
-        {!wrongHand && !lightIssue && !bgIssue && otherHand && previous?.hand && (
+        {!wrongHand && !ringIssue && !lightIssue && !bgIssue && otherHand && previous?.hand && (
           <div className="ohc-wrong bg" role="status">
             <b>That&apos;s your {otherHand} hand</b>
             <span>You measured your {previous.hand} hand before.</span>
           </div>
         )}
-        {!wrongHand && !lightIssue && bgIssue && (
+        {!wrongHand && !ringIssue && !lightIssue && bgIssue && (
           <div className="ohc-wrong bg" role="alert">
             <b>{bgIssue === "cardMissing" ? "Card not detected" : "Change the background"}</b>
             <span>

@@ -32,6 +32,7 @@ from hand_segmentation import measure_finger
 from neural_hand_mask import neural_mask
 from hand_detection import detect_hands
 from card_detection import card_quad
+from ring_check import ring_check
 
 options = mp.tasks.vision.HandLandmarkerOptions(
     base_options=mp.tasks.BaseOptions(model_asset_path=str(ROOT / 'models/hand_landmarker.task')),
@@ -289,7 +290,7 @@ def locate(image, inspect):
         q = card_quad(image, lm)
     except ValueError:
         if inspect:
-            return image, None, dict(hand=True, card=False, spread=False, flat=False, handSide=side_of_hand, **background_check(image, lm), **light_check(image, lm))
+            return image, None, dict(hand=True, card=False, spread=False, flat=False, handSide=side_of_hand, **background_check(image, lm), **light_check(image, lm), **ring_check(image, lm))
         raise
     length = np.linalg.norm(lm[9] - lm[10])
     spread = all(np.linalg.norm(lm[a] - lm[b]) > length * .6 for a, b in [(8, 12), (12, 16), (16, 20)])
@@ -304,7 +305,7 @@ def locate(image, inspect):
         return image, None, dict(hand=True, card=True, spread=bool(spread), flat=bool(flat), framed=framed, handSide=side_of_hand,
                                  pixelScale=float((np.linalg.norm(q[0] - q[1]) + np.linalg.norm(q[2] - q[3])) / (2 * 85.6)),
                                  cardQuad=[[round(float(x) / w, 4), round(float(y) / h, 4)] for x, y in q],
-                                 **background_check(image, lm, q), **light_check(image, lm))
+                                 **background_check(image, lm, q), **light_check(image, lm), **ring_check(image, lm))
     if not spread:
         raise ValueError('Separate all four fingers so their edges do not touch, then retake the photo.')
     return image, (lm, q), None
