@@ -517,7 +517,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
       if (!reading) return [];
       const us = reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
       const between = us != null && hubCam?.two === true && us === hubCam.hi && reading.enteredUs != null && reading.enteredUs % 2 === 1 && reading.enteredUs === us - 1 ? reading.enteredUs : undefined;
-      return [{ id, us, between, entered: us == null ? reading.enteredUs ?? undefined : undefined }];
+      return [{ id, us, between, shown: id === "kit" && us != null && reading.enteredUs != null && reading.enteredUs !== us ? reading.enteredUs : undefined, entered: us == null ? reading.enteredUs ?? undefined : undefined, dir: us == null ? (reading.tooLarge ? ("above" as const) : reading.belowChart ? ("below" as const) : undefined) : undefined }];
     }),
   });
   const finishConfirmed = () => {
@@ -1508,7 +1508,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         const us = reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
         // an odd size from the kit (5, 7, 9, 11) was rounded up to the chart: it sits "between" the two camera sizes
         const between = us != null && camPair != null && camRaw?.two === true && us === camPair.hi && reading.enteredUs != null && reading.enteredUs % 2 === 1 && reading.enteredUs === us - 1 ? reading.enteredUs : undefined;
-        return [{ id, us, between, entered: us == null ? reading.enteredUs ?? undefined : undefined }];
+        return [{ id, us, between, shown: id === "kit" && us != null && reading.enteredUs != null && reading.enteredUs !== us ? reading.enteredUs : undefined, entered: us == null ? reading.enteredUs ?? undefined : undefined, dir: us == null ? (reading.tooLarge ? ("above" as const) : reading.belowChart ? ("below" as const) : undefined) : undefined }];
       }),
     });
     // the comfort / sizing-kit sentences go on a smaller second line, so the message takes less room
@@ -1603,7 +1603,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
             </p>
           </div>
         <div className="vt vt-compact">
-          <div className="vt-table" role="radiogroup" aria-label="Method">
+          <div className="vt-table" aria-label="Methods">
             <div className="vt-head" aria-hidden>
               <span>Method</span>
               <span>Size</span>
@@ -1612,32 +1612,9 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
             </div>
             {tableRows.filter((row) => sizeOf(row.id) !== undefined).map((row) => {
               const size = sizeOf(row.id);
-              const on = size != null && selSize != null && size === selSize;
-              const canPick = size != null;
+              // the table only shows what each method gave: the size comes from the rules, nothing is selected here
               return (
-                <div
-                  key={row.id}
-                  role="radio"
-                  aria-checked={on}
-                  aria-disabled={!canPick}
-                  tabIndex={0}
-                  className={`vt-row ${row.id === "camera" || row.id === "cameraLo" ? "cam" : ""} ${on ? "on" : ""} ${canPick ? "" : "none"}`}
-                  onClick={() => canPick && setPicked(row.id)}
-                  onKeyDown={(event) => {
-                    if (canPick && (event.key === "Enter" || event.key === " ")) {
-                      event.preventDefault();
-                      setPicked(row.id);
-                    }
-                  }}
-                >
-                  {on ? (
-                    <svg className="vt-check" width="24" height="24" viewBox="0 0 24 24" aria-hidden>
-                      <circle cx="12" cy="12" r="12" fill="#000" />
-                      <path d="M7.5 12.4l3 3 6-6.4" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  ) : (
-                    <span className="velia-radio vt-radio" aria-hidden />
-                  )}
+                <div key={row.id} className={`vt-row vt-static ${row.id === "camera" || row.id === "cameraLo" ? "cam" : ""} ${size == null ? "none" : ""}`}>
                   <span className="vt-name">
                     <b>{row.title}</b>
                     <span>{row.sub}</span>

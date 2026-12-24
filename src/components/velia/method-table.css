@@ -257,3 +257,7 @@
   .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-acts { grid-area: 2 / 1 / 3 / 4; justify-self: end; }
   .vt-result.vt-result.vt-result .vt-compact .vt-row.cam > .vt-conf { grid-area: 2 / 1 / 3 / 2; }
 }
+
+/* the result table is read-only: no radio / check circle, no selected row */
+.vt-compact .vt-row.vt-static { padding-left: 18px; cursor: default; }
+.vt-compact .vt-row.vt-static:hover { background: #f3f3f3; }
