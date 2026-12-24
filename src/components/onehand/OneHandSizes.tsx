@@ -56,7 +56,7 @@ export function OneHandSizes({
         <HandPhoto hand={view.hand} finger={selected} />
       </div>
       <div className="oh-list">
-        <h1 className="velia-h1">Recommended size</h1>
+        <h1 className="velia-h1">Your first estimates</h1>
         <p className="oh-hand-tag">Your {view.hand} hand</p>
         {!selNoSize && wishRow && !wishFits && (
           <div className="oh-advice" role="status">
@@ -101,7 +101,7 @@ export function OneHandSizes({
               >
                 <span className={`oh-size ${row.between ? "two" : ""}`}>{row.display}</span>
                 {showBest(row) && <em className="oh-best">Best fit</em>}
-                {row.size == null && onRetakeHere && (
+                {row.size == null && !row.outOfRange && onRetakeHere && (
                   <span
                     role="button"
                     tabIndex={0}

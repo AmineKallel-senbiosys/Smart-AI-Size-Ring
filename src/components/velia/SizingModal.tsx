@@ -52,7 +52,7 @@ const METHODS: { id: MethodId; title: string; sub: string; label: string }[] = [
 
 const PICK_CARDS: { id: MethodId; title: string; sub: string }[] = [
   { id: "known", title: "Convert my ring size", sub: "From a jeweler" },
-  { id: "kit", title: "Another ring sizing kit", sub: "Another smart ring brand\nor a sizer set" },
+  { id: "kit", title: "Ring sizing kit", sub: "Another smart ring brand" },
   { id: "ring", title: "Measure a ring I own", sub: "Match a circle on screen" },
   { id: "strip", title: "Measure my finger with paper", sub: "Wrap a strip, mark it,\nmeasure on screen" },
 ];
@@ -1043,7 +1043,12 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         >
           Back
         </Pill>
-        {!test && <Pill onClick={() => confirmSize()}>Continue</Pill>}
+        {!test && (
+          <div className="oh-continue-wrap">
+            <span className="oh-quick-check">One more quick check to confirm your size</span>
+            <Pill onClick={() => confirmSize()}>Continue</Pill>
+          </div>
+        )}
       </div>
     );
   }
@@ -1064,8 +1069,8 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           ) : pickMode ? (
             <>
               <h1 className="velia-h1 oh-long">
-                Your photo says <span style={{ color: "var(--blue)" }}>US {aiText}</span>.{" "}
-                <span style={{ color: "var(--blue)" }}>Confirm it with another method.</span>
+                Your photo says <span style={{ color: "var(--blue)" }}>US {aiText}</span> on your {fingerLabel}.{" "}
+                <span style={{ color: "var(--blue)" }}>Choose another method to confirm it.</span>
               </h1>
             </>
           ) : (
@@ -1209,7 +1214,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         </div>
         <div className="seg velia-region" role="group" aria-label="Size system">
           <button type="button" className={kitTab === "other" ? "on" : ""} aria-pressed={kitTab === "other"} onClick={() => setKitTab("other")}>
-            All Other sizing Kits
+            Other Brands sizing kits
           </button>
           <button type="button" className={kitTab === "ultrahuman" ? "on" : ""} aria-pressed={kitTab === "ultrahuman"} onClick={() => setKitTab("ultrahuman")}>
             Indian smart ring

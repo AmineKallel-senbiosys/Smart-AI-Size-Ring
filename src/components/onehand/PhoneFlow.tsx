@@ -728,7 +728,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
     return (
       <div className="oh-phone">
         <div className="ohc-stage" style={stageStyle}>
-          <h1 className="ohr-title">Recommended size</h1>
+          <h1 className="ohr-title">Your first estimates</h1>
           <p className="oh-hand-tag ohr-tag">Your {view.hand} hand</p>
           <div className="ohr-hand">
             <HandPhoto hand={view.hand} finger={selected} />
@@ -760,6 +760,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
               );
             })}
           </div>
+          {!test && onDone && <p className="oh-quick-check ohr-quick">One more quick check to confirm your size</p>}
           {test ? null : onDone ? (
             <button
               type="button"
