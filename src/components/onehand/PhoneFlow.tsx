@@ -1,5 +1,6 @@
 "use client";
 
+import { HandCardHowTo } from "@/components/velia/HandCardHowTo";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./camera-privacy.css";
 import { HandIllustration } from "@/components/onehand/HandIllustration";
@@ -729,7 +730,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
       <div className="oh-phone">
         <div className="ohc-stage" style={stageStyle}>
           <h1 className="ohr-title">Your first estimates</h1>
-          <p className="oh-hand-tag ohr-tag">Your {view.hand} hand</p>
+          <p className="oh-hand-tag ohr-tag">{view.hand === "left" ? "Left" : "Right"} hand</p>
           <div className="ohr-hand">
             <HandPhoto hand={view.hand} finger={selected} />
           </div>
@@ -944,9 +945,9 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
   return (
     <div className="oh-phone oh-intro">
       <div className="ohc-stage" style={stageStyle}>
-        <PhotoSlot src={PHONE_INTRO_SRC} className="ohi-art">
-          <HandIllustration card />
-        </PhotoSlot>
+        <div className="ohi-art">
+          <HandCardHowTo />
+        </div>
         <h1 className="ohi-title">Take a photo of your hand with a standard-size card</h1>
         <button type="button" className="ohi-examples" onClick={() => setExamples(true)}>
           More information

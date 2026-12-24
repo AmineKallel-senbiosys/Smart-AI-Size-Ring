@@ -1131,7 +1131,7 @@ html:has(.velia-pdp) main {
 
 /* intro */
 .oh-intro { background: #fff; }
-.ohi-art { position: absolute; left: 76px; top: 132px; width: 240px; height: 240px; border-radius: 40px; overflow: hidden; background: #eceae7; display: flex; align-items: center; justify-content: center; }
+.ohi-art { position: absolute; left: 56px; top: 84px; width: 281px; height: 322px; border-radius: 36px; box-shadow: 0 10px 30px rgba(20,24,40,.12); overflow: hidden; background: #eceae7; display: flex; align-items: center; justify-content: center; }
 .ohi-art svg { width: 78%; }
 .ohi-art .ohc-photo { inset: auto; left: 0; top: -13.33%; width: 100.83%; height: 179.16%; border-radius: 0; object-fit: cover; }
 .ohi-title { position: absolute; left: 20px; top: 422px; width: 353px; margin: 0; text-align: center; font-size: 32px; line-height: 32px; letter-spacing: -.96px; font-weight: 500; }

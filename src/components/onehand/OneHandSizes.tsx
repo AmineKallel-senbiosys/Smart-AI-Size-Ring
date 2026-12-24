@@ -57,7 +57,7 @@ export function OneHandSizes({
       </div>
       <div className="oh-list">
         <h1 className="velia-h1">Your first estimates</h1>
-        <p className="oh-hand-tag">Your {view.hand} hand</p>
+        <p className="oh-hand-tag">{view.hand === "left" ? "Left" : "Right"} hand</p>
         {!selNoSize && wishRow && !wishFits && (
           <div className="oh-advice" role="status">
             <h2>
