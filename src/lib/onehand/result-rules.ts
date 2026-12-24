@@ -22,6 +22,8 @@ export type RuleInput = {
     us: number | null;
     /** the odd size that was entered (5, 7, 9, 11) when it was rounded up to `us` */
     between?: number;
+    /** the size the customer typed in when it is outside our sizes (e.g. 13): shown in the message */
+    entered?: number;
   }[];
   /** false when every method has already been used: no message may then ask for "another method" (default true) */
   more?: boolean;
@@ -115,10 +117,11 @@ function ruleCore(input: RuleInput): RuleResult {
   if (sized.length === 0) {
     if (outside.length > 0) {
       const id = outside[0].id;
+      const entered = outside[0].entered;
       return result(
         "R10",
         isPrecise(id)
-          ? `${cap(OWN[id])} is outside our range (US 6 to 12). Check the size you entered, add another method, or try measuring another finger: Velia can be worn on any finger.`
+          ? `${entered != null ? `US ${entered}` : "This size"} is not available in our sizes. Check the size you entered, add another method, or try measuring another finger: Velia can be worn on any finger.`
           : `${cap(OWN[id])} gives a size outside our range (US 6 to 12). ${cap(REDO[id])}, add another method, or try measuring another finger: Velia can be worn on any finger.`,
         null,
       );
@@ -333,7 +336,8 @@ export function hubHeadline(input: RuleInput): { lead: string; accent: string } 
     return { lead: `Your methods give ${distinct.length} different sizes (${usList(distinct)}).`, accent: "Check your entries or redo a measurement." };
   }
   if (res.rule === "R10") {
-    return { lead: "One size is outside our range (US 6 to 12).", accent: more ? "Redo it, add another method, or try another finger." : "Redo it, or try another finger." };
+    const entered = input.others.find((m) => m.us == null && isPrecise(m.id) && m.entered != null)?.entered;
+    return { lead: entered != null ? `US ${entered} is not available in our sizes.` : "That size is not available in our sizes.", accent: more ? "Redo it, add another method, or try another finger." : "Redo it, or try another finger." };
   }
   if (res.size != null) {
     const only = input.others.length === 1 && !input.camera ? input.others[0] : null;

@@ -343,6 +343,8 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
   const [paired, setPaired] = useState(false);
   const [ohSession, setOhSession] = useState<OneHandSession | null>(null);
   const [ohFinger, setOhFinger] = useState<FingerKey>("index");
+  // on "Your first estimates" no finger is selected until the customer picks one
+  const [ohPicked, setOhPicked] = useState(false);
   const [aiSize, setAiSize] = useState<number | null>(null);
   // second size when the finger sits between two sizes (e.g. 10 or 12)
   const [aiAlso, setAiAlso] = useState<number | null>(null);
@@ -515,7 +517,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
       if (!reading) return [];
       const us = reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
       const between = us != null && hubCam?.two === true && us === hubCam.hi && reading.enteredUs != null && reading.enteredUs % 2 === 1 && reading.enteredUs === us - 1 ? reading.enteredUs : undefined;
-      return [{ id, us, between }];
+      return [{ id, us, between, entered: us == null ? reading.enteredUs ?? undefined : undefined }];
     }),
   });
   const finishConfirmed = () => {
@@ -738,12 +740,11 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
   const onPaired = useCallback((done: OneHandSession) => {
     setOhSession(done);
     const view = sizeRows(done);
-    // a new measurement: the little finger is selected first (the first finger in the list), or the first one with a size
-    const first = view?.rows.find((row) => row.finger === "little" && row.size != null) ?? view?.rows.find((row) => row.size != null);
+    // a new measurement: no finger is selected, the customer chooses
     if (view) {
       setCheckedHands((hands) => (hands.includes(view.hand) ? hands : [...hands, view.hand]));
-      setOhFinger((prev) => first?.finger ?? prev);
     }
+    setOhPicked(false);
     setScreen("sizes");
   }, []);
 
@@ -760,7 +761,10 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           if (stop || !finger || !next.activity || next.activity.at <= (fingerSynced.current[id] ?? 0)) return;
           fingerSynced.current[id] = next.activity.at;
           const view = sizeRows(next);
-          if (view?.rows.some((row) => row.finger === finger && row.size != null)) setOhFinger(finger);
+          if (view?.rows.some((row) => row.finger === finger && row.size != null)) {
+            setOhFinger(finger);
+            setOhPicked(true);
+          }
         })
         .catch(() => {});
     check();
@@ -834,6 +838,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
       setOhSession(done);
     }
     setOhFinger(finger);
+    setOhPicked(true);
     setRetakeNote(`New size for your ${row.label.toLowerCase()}: US ${row.display}.`);
   };
 
@@ -858,6 +863,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     }
     setOhSession(done);
     setOhFinger(wanted);
+    setOhPicked(true);
     setAiSize(row.size);
     setAiAlso(also);
     const saved: CameraSize = { finger: wanted, hand: view.hand, gender, size: row.size, also, display: row.display, at: Date.now() };
@@ -875,6 +881,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
 
   const confirmSize = (sessionArg?: OneHandSession, fingerArg?: FingerKey) => {
     const sess = sessionArg ?? ohSession;
+    if (!fingerArg && !ohPicked) return;
     const chosen = fingerArg ?? ohFinger;
     const view = sess ? sizeRows(sess) : null;
     const row = view?.rows.find((item) => item.finger === chosen);
@@ -998,9 +1005,10 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
       <OneHandSizes
         session={ohSession}
         test={test}
-        selected={ohFinger}
+        selected={ohPicked ? ohFinger : null}
         onSelect={(finger) => {
           setOhFinger(finger);
+          setOhPicked(true);
           // tell the phone: the choice is made on the computer
           if (ohSession) publishActivity(ohSession.id, `pc:${finger}`).catch(() => {});
         }}
@@ -1046,7 +1054,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         {!test && (
           <div className="oh-continue-wrap">
             <span className="oh-quick-check">One more quick check to confirm your size</span>
-            <Pill onClick={() => confirmSize()}>Continue</Pill>
+            <Pill disabled={!ohPicked} onClick={() => confirmSize()}>Continue</Pill>
           </div>
         )}
       </div>
@@ -1500,7 +1508,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         const us = reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
         // an odd size from the kit (5, 7, 9, 11) was rounded up to the chart: it sits "between" the two camera sizes
         const between = us != null && camPair != null && camRaw?.two === true && us === camPair.hi && reading.enteredUs != null && reading.enteredUs % 2 === 1 && reading.enteredUs === us - 1 ? reading.enteredUs : undefined;
-        return [{ id, us, between }];
+        return [{ id, us, between, entered: us == null ? reading.enteredUs ?? undefined : undefined }];
       }),
     });
     // the comfort / sizing-kit sentences go on a smaller second line, so the message takes less room

@@ -168,17 +168,8 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
   const [bubble, setBubble] = useState<{ x: number; y: number; angle: number } | null>(null);
   const [needsMotion, setNeedsMotion] = useState(false);
   const [checkMs, setCheckMs] = useState<number | null>(null);
-  const [selected, setSelected] = useState<FingerKey>(initialFinger ?? "little");
-  // a new measurement selects the little finger first (or the first finger with a size); coming back keeps the customer's choice
-  const autoPicked = useRef(false);
-  useEffect(() => {
-    if (phase !== "result" || !session || initialFinger || autoPicked.current) return;
-    const view = sizeRows(session);
-    if (!view) return;
-    autoPicked.current = true;
-    const pick = view.rows.find((row) => row.finger === "little" && row.size != null) ?? view.rows.find((row) => row.size != null);
-    if (pick) setSelected(pick.finger);
-  }, [phase, session, initialFinger]);
+  const [selected, setSelected] = useState<FingerKey | null>(initialFinger ?? null);
+  // no finger is selected for the customer: they choose it themselves
   const [examples, setExamples] = useState(false);
   const [sentToDesktop, setSentToDesktop] = useState(false);
   // the computer chose a finger / pressed Continue: the phone hands over ("Let's continue on your computer")
@@ -766,7 +757,9 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
             <button
               type="button"
               className="ohr-btn"
+              disabled={selected == null}
               onClick={() => {
+                if (!selected) return;
                 if (sessionId) publishDone(sessionId, selected).catch(() => {});
                 if (session) onDone(session, selected);
               }}
@@ -779,7 +772,9 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
             <button
               type="button"
               className="ohr-btn"
+              disabled={selected == null}
               onClick={() => {
+                if (!selected) return;
                 setSentToDesktop(true);
                 if (sessionId) publishDone(sessionId, selected).catch(() => {});
               }}

@@ -117,13 +117,7 @@ export function HandCardHowTo() {
         <rect x={PH.x + 1.6} y={PH.y + 1.6} width={PH.w - 3.2} height={PH.h - 3.2} rx="28.4" fill="none" stroke="rgba(255,255,255,.14)" strokeWidth=".8" />
       </g>
 
-      {/* reel-style progress bars, step number and caption */}
-      {[0, 1].map((i) => (
-        <g key={`bar${i}`}>
-          <rect x={14 + i * 128} y="9" width="124" height="3.2" rx="1.6" fill="rgba(128,128,138,.45)" />
-          <rect className={`hc-bar hc-b${i + 1}`} x={14 + i * 128} y="9" width="124" height="3.2" rx="1.6" fill="#111" stroke="rgba(255,255,255,.7)" strokeWidth=".7" />
-        </g>
-      ))}
+      {/* step number and caption */}
       {CAPS.map((c) => (
         <g key={c.cls} className={`hc-cap ${c.cls}`}>
           <rect x="30" y="280" width="220" height="30" rx="15" fill="rgba(17,17,17,.86)" />

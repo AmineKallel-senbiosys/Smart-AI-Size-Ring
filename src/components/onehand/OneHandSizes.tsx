@@ -25,7 +25,8 @@ export function OneHandSizes({
   session: OneHandSession;
   /** /test: this is the last step, so do not point to the other methods */
   test?: boolean;
-  selected: FingerKey;
+  /** null: nothing chosen yet (the customer picks the finger) */
+  selected: FingerKey | null;
   onSelect: (finger: FingerKey) => void;
   /** the hand and finger the customer originally wanted to wear their Velia on */
   wish?: { hand: HandSide; finger: FingerKey } | null;
