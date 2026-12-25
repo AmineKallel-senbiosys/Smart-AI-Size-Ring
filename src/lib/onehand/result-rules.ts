@@ -120,19 +120,35 @@ function withoutMore(text: string): string {
     .replace(/ or add (?:another|a) method\./g, ".");
 }
 
-/** "Sizing kit US 11 matches US 12 in our sizes." when the size typed for the sizing kit is not a chart size (it was rounded). Added before the fixed comfort / sizing kit line. */
-function withKitMatch(input: RuleInput, res: RuleResult): RuleResult {
+/**
+ * The message is one main sentence block, then smaller lines under it, separated by "\n":
+ *  1) "Sizing kit US 11 matches US 12 in our sizes." when the size typed for the sizing kit is rounded to a chart size,
+ *  2) the comfort line (always on its own line, never inside the main text),
+ *  3) the sizing kit line (messages that give no size).
+ */
+function withSubLines(input: RuleInput, res: RuleResult): RuleResult {
+  let main = res.message;
+  let comfort = false;
+  let kitLine = false;
+  if (main.includes(` ${COMFORT_LINE}`)) {
+    main = main.replace(` ${COMFORT_LINE}`, "");
+    comfort = true;
+  }
+  if (main.endsWith(` ${KIT_LINE}`)) {
+    main = main.slice(0, main.length - KIT_LINE.length - 1);
+    kitLine = true;
+  }
+  const subs: string[] = [];
   const kit = input.others.find((m) => m.id === "kit" && m.us != null && m.shown != null && m.shown !== m.us);
-  if (!kit) return res;
-  const note = `Sizing kit US ${kit.shown} matches US ${kit.us} in our sizes.`;
-  const line = [COMFORT_LINE, KIT_LINE].find((l) => res.message.endsWith(` ${l}`));
-  const message = line ? `${res.message.slice(0, res.message.length - line.length - 1)} ${note} ${line}` : `${res.message} ${note}`;
-  return { ...res, message };
+  if (kit) subs.push(`Sizing kit US ${kit.shown} matches US ${kit.us} in our sizes.`);
+  if (comfort) subs.push(COMFORT_LINE);
+  if (kitLine) subs.push(KIT_LINE);
+  return { ...res, message: [main, ...subs].join("\n") };
 }
 
 export function ruleMessage(input: RuleInput): RuleResult {
   const res = ruleCore(input);
-  return withKitMatch(input, input.more === false ? { ...res, message: withoutMore(res.message) } : res);
+  return withSubLines(input, input.more === false ? { ...res, message: withoutMore(res.message) } : res);
 }
 
 function ruleCore(input: RuleInput): RuleResult {

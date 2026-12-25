@@ -111,7 +111,7 @@ export function StripHowTo() {
   const wrapped = (
     <>
       <path d="M229 132Q260 144 291 132L291 160Q260 172 229 160Z" fill="#fff" stroke="#b0b0b0" strokeWidth="1.6" />
-      <path className="cs-flap" transform="translate(0 6) rotate(2.5 277 150)" d="M259 136Q277 143 296 135L296 163Q277 170 259 163Z" fill="#fff" stroke="#8f8f8f" strokeWidth="1.8" />
+      <path className="cs-flap" transform="translate(0 6) rotate(2.5 277 150)" d="M259 136Q285 143 340 134L340 162Q285 170 259 163Z" fill="#fff" stroke="#8f8f8f" strokeWidth="1.8" />
     </>
   );
   return (
@@ -126,21 +126,21 @@ export function StripHowTo() {
       </defs>
       {/* 1 cut */}
       <g className="cs-s cs-s1">
-        <rect x="120" y="62" width="280" height="140" rx="4" fill="#fff" stroke="#d0d0d0" strokeWidth="1.6" />
-        <line x1="120" x2="400" y1="110" y2="110" stroke="#8a8a8a" strokeWidth="1.6" strokeDasharray="6 5" />
-        <line x1="120" x2="400" y1="150" y2="150" stroke="#8a8a8a" strokeWidth="1.6" strokeDasharray="6 5" />
-        <rect className="cs-cut" x="120" y="110" width="280" height="40" fill="#fff" stroke="#9a9a9a" strokeWidth="1.8" />
+        <rect x="60" y="62" width="400" height="140" rx="4" fill="#fff" stroke="#d0d0d0" strokeWidth="1.6" />
+        <line x1="60" x2="460" y1="110" y2="110" stroke="#8a8a8a" strokeWidth="1.6" strokeDasharray="6 5" />
+        <line x1="60" x2="460" y1="150" y2="150" stroke="#8a8a8a" strokeWidth="1.6" strokeDasharray="6 5" />
+        <rect className="cs-cut" x="60" y="110" width="400" height="40" fill="#fff" stroke="#9a9a9a" strokeWidth="1.8" />
         <g className="cs-scissors">
-          <circle cx="112" cy="100" r="8" fill="none" stroke="#111" strokeWidth="2.4" />
-          <circle cx="112" cy="120" r="8" fill="none" stroke="#111" strokeWidth="2.4" />
-          <path d="M118 104l30 8m-30 4l30-8" stroke="#111" strokeWidth="2.6" strokeLinecap="round" />
+          <circle cx="52" cy="100" r="8" fill="none" stroke="#111" strokeWidth="2.4" />
+          <circle cx="52" cy="120" r="8" fill="none" stroke="#111" strokeWidth="2.4" />
+          <path d="M58 104l30 8m-30 4l30-8" stroke="#111" strokeWidth="2.6" strokeLinecap="round" />
         </g>
       </g>
       {/* 2 wrap: the strip lies across the finger, then turns all the way round it */}
       <g className="cs-s cs-s2">
         {finger}
         <g className="cs-flat">
-          <rect x="226" y="132" width="250" height="28" fill="#fff" stroke="#b0b0b0" strokeWidth="1.6" />
+          <rect x="40" y="132" width="440" height="28" fill="#fff" stroke="#b0b0b0" strokeWidth="1.6" />
         </g>
         <ellipse className="cs-turn" cx="260" cy="146" rx="52" ry="20" fill="none" stroke="#2f6bff" strokeWidth="2.2" strokeLinecap="round" strokeDasharray="7 7" />
         <g className="cs-wrapped">{wrapped}</g>
@@ -194,7 +194,7 @@ export function CalibrationGuide({ kind, fingerLabel, onClose }: { kind: CalGuid
   const steps: [string, string][] =
     kind === "card"
       ? [
-          ["Take a standard-size card.", "A loyalty card works, they are all the same size."],
+          ["Take a standard-size card.", "A bank or loyalty card works. It must be the same size as a credit card."],
           ["Hold it flat on the screen.", "Place it right on the dashed outline."],
           ["Resize the outline.", "Use the slider or the − and + buttons until it matches the card."],
         ]

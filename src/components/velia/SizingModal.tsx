@@ -12,7 +12,7 @@ import { SIZING_STATE_KEY, clearSizingResume, modeKey, readJson, writeJson } fro
 import { isMobileViewport, useIsMobile } from "@/lib/onehand/device";
 import { GenderStep } from "@/components/onehand/GenderStep";
 import { OneHandPair } from "@/components/onehand/OneHandPair";
-import { COMFORT_LINE, KIT_LINE, hubHeadline, ruleMessage } from "@/lib/onehand/result-rules";
+import { hubHeadline, ruleMessage } from "@/lib/onehand/result-rules";
 import { OneHandSizes } from "@/components/onehand/OneHandSizes";
 import { createLink, getLink, linkUrl, putLink, type LinkMethod } from "@/lib/onehand/link";
 import { doneFinger, getSession, publishActivity, publishRetake, sizeRows, type FingerKey, type Gender, type HandSide, type OneHandSession } from "@/lib/onehand/engine";
@@ -581,7 +581,8 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     }
     if (id === "ring") {
       setPending(id);
-      setScreen("cal");
+      // the screen was calibrated already: go straight to the ring (use "Recalibrate screen" to do it again)
+      setScreen(calibration ? "ring" : "cal");
       return;
     }
     setScreen(id === "known" ? "known" : "kitSizer");
@@ -1285,7 +1286,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         <div className="velia-head">
           <h1 className="velia-h1">First, calibrate your screen</h1>
           <p className="velia-desc">
-            Hold any bank or loyalty card against the screen and resize the outline to match it. Only needed once.{" "}
+            Hold any bank or loyalty card against the screen and resize the outline to match it. It must be the same size as a credit card. Only needed once.{" "}
             <button type="button" className="velia-link" onClick={() => setReopenGuide("card")}>How does this work?</button>
           </p>
         </div>
@@ -1523,9 +1524,8 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         return [{ id, us, between, shown: id === "kit" && us != null && reading.enteredUs != null && reading.enteredUs !== us ? reading.enteredUs : undefined, entered: us == null ? reading.enteredUs ?? undefined : undefined, dir: us == null && !reading.noMatch ? (reading.tooLarge ? ("above" as const) : reading.belowChart ? ("below" as const) : undefined) : undefined, noMatch: us == null && reading.noMatch ? true : undefined }];
       }),
     });
-    // the comfort / sizing-kit sentences go on a smaller second line, so the message takes less room
-    const extraMsg = [COMFORT_LINE, KIT_LINE].find((line) => ruleRes.message.endsWith(` ${line}`)) ?? null;
-    const mainMsg = extraMsg ? ruleRes.message.slice(0, ruleRes.message.length - extraMsg.length - 1) : ruleRes.message;
+    // the main sentence, then smaller lines under it (sizing kit match, comfort line, sizing kit line)
+    const [mainMsg, ...subMsgs] = ruleRes.message.split("\n");
     const pickedNow = picked != null && tableRows.some((row) => row.id === picked) && sizeOf(picked) != null;
     const selSize = pickedNow ? finalSize : ruleRes.size;
     if (!pickedNow) big = ruleRes.size != null ? String(ruleRes.size) : "–";
@@ -1597,7 +1597,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
             <p className={`big ${big.length > 3 ? "two" : ""}`}>{big}</p>
             <p className={`vt-note vt-rule ${ruleRes.tone === "ok" ? "sure" : "risk"}`} data-rule={ruleRes.rule} role="status">
               {mainMsg}
-              {extraMsg && <span className="vt-sub">{extraMsg}</span>}
+              {subMsgs.map((line) => <span key={line} className="vt-sub">{line}</span>)}
               {camSel && cam?.two && (
                 <button type="button" className="vt-info" aria-label="How to be accurate" onClick={() => setInfoOpen(true)}>
                   i
@@ -1879,7 +1879,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
                 onClick={() => {
                   setStripGuide(false);
                   setPending("strip");
-                  setScreen("cal");
+                  setScreen(calibration ? "strip" : "cal");
                 }}
               >
                 Measure my strip
