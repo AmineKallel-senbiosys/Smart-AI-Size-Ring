@@ -154,14 +154,14 @@ export function stockedFromCompetitorUs(us: number): AvailableUsSize | "smaller-
 
 /**
  * Indian smart ring sizer (tab "Indian smart ring"): which Velia size each of its sizes 5 to 14 gives.
- * 6 and 7 -> 8, 9 -> 10, 11 -> 12. Every other size has no Velia size:
- * 5 is below our range, 13 and 14 are above it, 8, 10 and 12 simply have no match ("no-match").
+ * 6 and 7 -> 8, 8 and 9 -> 10, 10 and 11 -> 12. Every other size has no Velia size:
+ * 5 is below our range, 13 and 14 are above it, 12 simply has no match ("no-match").
  */
 export function stockedFromIndianUs(us: number): AvailableUsSize | "below" | "above" | "no-match" | null {
   if (!COMPETITOR_US_SIZES.some((size) => size === us)) return null;
   if (us === 6 || us === 7) return 8;
-  if (us === 9) return 10;
-  if (us === 11) return 12;
+  if (us === 8 || us === 9) return 10;
+  if (us === 10 || us === 11) return 12;
   if (us === 5) return "below";
   if (us >= 13) return "above";
   return "no-match";
