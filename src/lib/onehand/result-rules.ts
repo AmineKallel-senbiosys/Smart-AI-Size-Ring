@@ -122,9 +122,8 @@ function withoutMore(text: string): string {
 
 /**
  * The message is one main sentence block, then smaller lines under it, separated by "\n":
- *  1) "Sizing kit US 11 matches US 12 in our sizes." when the size typed for the sizing kit is rounded to a chart size,
- *  2) the comfort line (always on its own line, never inside the main text),
- *  3) the sizing kit line (messages that give no size).
+ *  1) the comfort line (always on its own line, never inside the main text),
+ *  2) the sizing kit line (messages that give no size).
  */
 function withSubLines(input: RuleInput, res: RuleResult): RuleResult {
   let main = res.message;
@@ -139,8 +138,6 @@ function withSubLines(input: RuleInput, res: RuleResult): RuleResult {
     kitLine = true;
   }
   const subs: string[] = [];
-  const kit = input.others.find((m) => m.id === "kit" && m.us != null && m.shown != null && m.shown !== m.us);
-  if (kit) subs.push(`Sizing kit US ${kit.shown} matches US ${kit.us} in our sizes.`);
   if (comfort) subs.push(COMFORT_LINE);
   if (kitLine) subs.push(KIT_LINE);
   return { ...res, message: [main, ...subs].join("\n") };

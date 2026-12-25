@@ -351,6 +351,15 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
   const [aiAlso, setAiAlso] = useState<number | null>(null);
   const [retakeOpen, setRetakeOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  // info bubble of the result table: shown on hover, or kept open after a click until the next click elsewhere
+  const [tipHover, setTipHover] = useState(false);
+  const [tipPin, setTipPin] = useState(false);
+  useEffect(() => {
+    if (!tipPin) return;
+    const close = () => setTipPin(false);
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [tipPin]);
   const [retakeNote, setRetakeNote] = useState<string | null>(null);
   const [comfortFingers, setComfortFingers] = useState<string[]>([]);
   const [pickCard, setPickCard] = useState<MethodId>("known");
@@ -1615,75 +1624,96 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
             </p>
           </div>
         <div className="vt vt-compact">
-          <div className="vt-table" aria-label="Methods">
-            <div className="vt-head" aria-hidden>
-              <span>Method</span>
-              <span>Size</span>
-              <span>How sure</span>
-              <span />
+          <div className="vt3" aria-label="Methods">
+            <div className="vt3-head">
+              <span className="vt3-hm">
+                Method used
+                <button
+                  type="button"
+                  className="vt3-i"
+                  aria-label="About the sizing methods"
+                  aria-expanded={tipHover || tipPin}
+                  onMouseEnter={() => setTipHover(true)}
+                  onMouseLeave={() => setTipHover(false)}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setTipPin((on) => !on);
+                  }}
+                >
+                  i
+                </button>
+                {(tipHover || tipPin) && (
+                  <span className="vt3-panel" role="tooltip">
+                    <span>We offer five sizing methods across two categories:</span>
+                    <span><b>Precision methods:</b> Jeweler&apos;s size and ring sizing kit.</span>
+                    <span><b>Digital estimates:</b> Camera, paper strip, and a ring you own.</span>
+                    <span>Our smart sizing engine combines your results to recommend your ideal Velia size.</span>
+                  </span>
+                )}
+              </span>
+              <span>Size measured</span>
+              <span>Velia recommended size</span>
             </div>
             {tableRows.filter((row) => sizeOf(row.id) !== undefined).map((row) => {
               const size = sizeOf(row.id);
-              // the table only shows what each method gave: the size comes from the rules, nothing is selected here
+              const isCam = row.id === "camera" || row.id === "cameraLo";
+              const reading = readings.find((item) => item.id === row.id);
+                            // the table only shows what each method gave: the size comes from the rules, nothing is selected here
               return (
-                <div key={row.id} className={`vt-row vt-static ${row.id === "camera" || row.id === "cameraLo" ? "cam" : ""} ${size == null ? "none" : ""}`}>
-                  <span className="vt-name">
+                <div key={row.id} className={`vt3-row ${isCam ? "cam" : ""} ${size == null ? "none" : ""}`}>
+                  <span className="vt3-method">
                     <b>{row.title}</b>
-                    <span>{row.sub}</span>
                   </span>
-                  {size === undefined ? (
-                    <span className="vt-size dim">Not tried</span>
-                  ) : size === null ? (
-                    <span className="vt-size dim">{(() => { const it = readings.find((item) => item.id === row.id); return it?.noMatch ? "Not in our sizes" : it?.tooLarge ? "Bigger than our sizes" : it?.belowChart ? "Smaller than our sizes" : "No size"; })()}</span>
-                  ) : (
-                    <span className="vt-size">{sizeText(row.id, size)}</span>
-                  )}
-                  {size != null ? (
-                    <span className={`vt-conf ${row.sure ? "sure" : "risk"}`}>{row.sure ? "Precise method" : "Digital estimate"}</span>
-                  ) : (
-                    <span />
-                  )}
-                  {row.id === "camera" && cam?.two ? (
-                    <span />
-                  ) : row.id === "camera" || row.id === "cameraLo" ? (
-                    <span className="vt-acts">
+                  <span className="vt3-meas">
+                    {size == null ? (
+                      <span className="vt3-val dim">{reading?.noMatch ? "Not in our sizes" : reading?.tooLarge ? "Bigger than our sizes" : reading?.belowChart ? "Smaller than our sizes" : "No size"}</span>
+                    ) : (
+                      <span className="vt3-val">{reading?.circMm != null && (row.id === "known" || row.id === "ring" || row.id === "strip")
+                        ? `${(row.id === "ring" ? reading.circMm / Math.PI : reading.circMm).toFixed(1)} mm`
+                        : sizeText(row.id, size)}</span>
+                    )}
+                    {isCam && cam?.two ? null : isCam ? (
+                      <span className="vt3-acts">
+                        <button
+                          type="button"
+                          className="vt3-act"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setRetakeNote(null);
+                            setRetakeOpen(true);
+                          }}
+                          aria-label="Retake the photo of your finger"
+                        >
+                          Retake
+                        </button>
+                        <button
+                          type="button"
+                          className="vt3-act"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (ohSession) setScreen("sizes");
+                          }}
+                          aria-label="Change finger"
+                        >
+                          Change finger
+                        </button>
+                      </span>
+                    ) : (
                       <button
                         type="button"
-                        className="vt-act"
+                        className="vt3-act"
                         onClick={(event) => {
                           event.stopPropagation();
-                          setRetakeNote(null);
-                          setRetakeOpen(true);
+                          openMethod(row.id as MethodId, "result");
                         }}
-                        aria-label="Retake the photo of your finger"
+                        aria-label={`Edit ${row.title}`}
                       >
-                        Retake
+                        Edit
                       </button>
-                      <button
-                        type="button"
-                        className="vt-act"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          if (ohSession) setScreen("sizes");
-                        }}
-                        aria-label="Change finger"
-                      >
-                        Change finger
-                      </button>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="vt-act"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        openMethod(row.id as MethodId, "result");
-                      }}
-                      aria-label={`${size === undefined ? "Try" : "Edit"} ${row.title}`}
-                    >
-                      {size === undefined ? "Try" : "Edit"}
-                    </button>
-                  )}
+                    )}
+                  </span>
+                  <span className="vt3-our">{size != null ? `US ${size}` : "–"}</span>
                 </div>
               );
             })}

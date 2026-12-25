@@ -261,3 +261,69 @@
 /* the result table is read-only: no radio / check circle, no selected row */
 .vt-compact .vt-row.vt-static { padding-left: 18px; cursor: default; }
 .vt-compact .vt-row.vt-static:hover { background: #f3f3f3; }
+
+/* Result table: Method used | Size measured | Our size */
+.vt3 { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.vt3-head, .vt3-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.6fr) 64px; align-items: center; column-gap: 12px; box-sizing: border-box; }
+.vt3-head { padding: 0 20px 4px 20px; font-size: 12px; line-height: 16px; color: #808080; }
+.vt3-head span:last-child, .vt3-our { text-align: right; }
+.vt3-row { position: relative; min-height: 48px; padding: 6px 20px 6px 20px; border-radius: 24px; background: #f3f3f3; }
+.vt3-method { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vt3-method b { font-size: 14px; line-height: 18px; font-weight: 500; }
+.vt3-i { flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1.5px solid #808080; background: #fff; color: #808080; font: italic 600 11px/1 Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.vt3-i.sure { border-color: #005cff; color: #005cff; }
+.vt3-tip { position: absolute; left: 0; top: calc(100% + 4px); z-index: 5; white-space: nowrap; padding: 4px 10px; border-radius: 999px; background: #fff; color: #808080; font-size: 12px; line-height: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+.vt3-tip.sure { background: #e8f0ff; color: #005cff; }
+.vt3-meas { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.vt3-val { font-size: 14px; line-height: 18px; font-weight: 500; white-space: nowrap; }
+.vt3-val.dim { font-size: 13px; font-weight: 400; color: #808080; white-space: normal; }
+.vt3-acts { display: flex; gap: 4px; }
+.vt3-act { height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: #fff; font-size: 12px; line-height: 16px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.vt3-our { font-size: 16px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 560px) {
+  .vt3-head, .vt3-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 50px; column-gap: 6px; }
+  .vt3-head { padding: 0 14px 4px; }
+  .vt3-row { padding: 6px 14px; }
+  .vt3-method { gap: 5px; }
+  .vt3-method b { font-size: 13px; line-height: 16px; }
+  .vt3-meas { gap: 5px; }
+  .vt3-val { font-size: 13px; }
+  .vt3-act { height: 28px; padding: 0 10px; font-size: 11px; }
+  .vt3-our { font-size: 15px; }
+}
+
+.vt3-head { align-items: end; }
+.vt3-head, .vt3-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.6fr) 92px; }
+.vt3-head span:last-child { line-height: 14px; }
+.vt3-hm { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.vt3-tip-wide { display: flex; flex-direction: column; gap: 6px; white-space: normal; width: 280px; max-width: calc(100vw - 80px); padding: 12px 14px; border-radius: 14px; background: #fff; color: #222; font-size: 12px; line-height: 17px; text-align: left; box-shadow: 0 4px 18px rgba(0,0,0,.2); }
+.vt3-tip-wide b { font-weight: 600; }
+@media (max-width: 560px) {
+  .vt3-head, .vt3-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 68px; }
+  .vt3-act { padding: 0 8px; }
+}
+
+.vt3-panel { box-sizing: border-box; width: 100%; margin: 0 0 4px; padding: 14px 18px; border-radius: 20px; background: #e8f0ff; color: #0a2a66; text-align: left; font-size: 13px; line-height: 18px; }
+.vt3-panel p { margin: 0; text-align: left; }
+.vt3-panel-lead { font-weight: 500; }
+.vt3-panel-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.vt3-panel-cols > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: #fff; text-align: left; }
+.vt3-panel-cols b { font-weight: 600; color: #005cff; }
+.vt3-panel-cols span { color: #333; }
+.vt3-panel-foot { color: #0a2a66; }
+@media (max-width: 560px) {
+  .vt3-panel { padding: 12px 14px; font-size: 12px; line-height: 17px; border-radius: 16px; }
+  .vt3-panel-cols { grid-template-columns: 1fr; }
+}
+
+/* info panel: grey like the header text, as wide as its longest line */
+.vt3-panel { width: fit-content; max-width: 100%; align-self: flex-start; margin: 0 0 6px; padding: 12px 16px; border-radius: 16px; background: #f3f3f3; color: #808080; font-size: 12px; line-height: 17px; text-align: left; }
+.vt3-panel p { margin: 0; text-align: left; }
+.vt3-panel p + p { margin-top: 6px; }
+.vt3-panel b { color: #4d4d4d; font-weight: 600; }
+.vt3-panel-cols, .vt3-panel-lead, .vt3-panel-foot { all: unset; }
+
+/* info bubble: overlays the rows, so showing it never moves the header under the mouse */
+.vt3-panel { position: absolute; left: 0; top: calc(100% + 8px); z-index: 20; display: flex; flex-direction: column; gap: 6px; width: max-content; max-width: min(380px, calc(100vw - 80px)); margin: 0; padding: 12px 16px; border-radius: 16px; background: #fff; color: #808080; font-size: 12px; line-height: 17px; font-weight: 400; text-align: left; white-space: normal; box-shadow: 0 4px 20px rgba(0,0,0,.2); pointer-events: none; }
+.vt3-panel b { color: #4d4d4d; font-weight: 600; }
+.vt3-head .vt3-panel, .vt3-head .vt3-panel span { text-align: left !important; }
