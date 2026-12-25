@@ -120,9 +120,19 @@ function withoutMore(text: string): string {
     .replace(/ or add (?:another|a) method\./g, ".");
 }
 
+/** "Sizing kit US 11 matches US 12 in our sizes." when the size typed for the sizing kit is not a chart size (it was rounded). Added before the fixed comfort / sizing kit line. */
+function withKitMatch(input: RuleInput, res: RuleResult): RuleResult {
+  const kit = input.others.find((m) => m.id === "kit" && m.us != null && m.shown != null && m.shown !== m.us);
+  if (!kit) return res;
+  const note = `Sizing kit US ${kit.shown} matches US ${kit.us} in our sizes.`;
+  const line = [COMFORT_LINE, KIT_LINE].find((l) => res.message.endsWith(` ${l}`));
+  const message = line ? `${res.message.slice(0, res.message.length - line.length - 1)} ${note} ${line}` : `${res.message} ${note}`;
+  return { ...res, message };
+}
+
 export function ruleMessage(input: RuleInput): RuleResult {
   const res = ruleCore(input);
-  return input.more === false ? { ...res, message: withoutMore(res.message) } : res;
+  return withKitMatch(input, input.more === false ? { ...res, message: withoutMore(res.message) } : res);
 }
 
 function ruleCore(input: RuleInput): RuleResult {
