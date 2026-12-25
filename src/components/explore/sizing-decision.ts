@@ -17,6 +17,8 @@ export type FlowReading = {
   /** which sizer the customer used for the "another sizing kit" method */
   kitBrand?: "other" | "ultrahuman";
   belowChart?: boolean;
+  /** a size of the other sizer that has no Velia size and is neither above nor below our range */
+  noMatch?: boolean;
 };
 
 export type FlowDecision =

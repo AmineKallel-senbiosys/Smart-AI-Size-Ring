@@ -30,6 +30,7 @@ import {
   COMPETITOR_US_SIZES,
   fitBandFor,
   stockedFromCompetitorUs,
+  stockedFromIndianUs,
   type AvailableUsSize,
   type FingerPick,
 } from "@/lib/explore-flow";
@@ -517,7 +518,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
       if (!reading) return [];
       const us = reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
       const between = us != null && hubCam?.two === true && us === hubCam.hi && reading.enteredUs != null && reading.enteredUs % 2 === 1 && reading.enteredUs === us - 1 ? reading.enteredUs : undefined;
-      return [{ id, us, between, shown: id === "kit" && us != null && reading.enteredUs != null && reading.enteredUs !== us ? reading.enteredUs : undefined, entered: us == null ? reading.enteredUs ?? undefined : undefined, dir: us == null ? (reading.tooLarge ? ("above" as const) : reading.belowChart ? ("below" as const) : undefined) : undefined }];
+      return [{ id, us, between, shown: id === "kit" && us != null && reading.enteredUs != null && reading.enteredUs !== us ? reading.enteredUs : undefined, entered: us == null ? reading.enteredUs ?? undefined : undefined, dir: us == null && !reading.noMatch ? (reading.tooLarge ? ("above" as const) : reading.belowChart ? ("below" as const) : undefined) : undefined, noMatch: us == null && reading.noMatch ? true : undefined }];
     }),
   });
   const finishConfirmed = () => {
@@ -1185,7 +1186,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
               <p className="velia-h1" style={{ fontSize: 56, lineHeight: 1, marginTop: 8 }}>{knownMm.toFixed(1)}</p>
               {(() => {
                 const r = knownReading(knownMm);
-                const text = r.tooLarge ? "Bigger than our sizes" : r.belowChart ? "Smaller than our sizes" : r.us != null ? `US ${r.us}` : null;
+                const text = r.noMatch ? "Not in our sizes" : r.tooLarge ? "Bigger than our sizes" : r.belowChart ? "Smaller than our sizes" : r.us != null ? `US ${r.us}` : null;
                 return text ? <p className="velia-desc" style={{ margin: "10px 0 0", fontSize: 18, color: "#0a0a0a" }}>{text}</p> : null;
               })()}
             </div>
@@ -1252,6 +1253,17 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           disabled={kitUs == null}
           onClick={() => {
             if (kitUs == null) return;
+            if (kitBrand === "ultrahuman") {
+              const ind = stockedFromIndianUs(kitUs);
+              if (!ind) return;
+              if (typeof ind === "string") {
+                // no Velia size for this Indian ring size: 5 is below our range, 13 and 14 above it, 8 / 10 / 12 have no match
+                commit({ id: "kit", circMm: null, us: null, color: "black", tooLarge: ind !== "below", belowChart: ind === "below", noMatch: ind === "no-match", enteredUs: kitUs, kitBrand });
+                return;
+              }
+              commit({ ...readingFromCirc("kit", fitBandFor(ind).referenceMm), enteredUs: kitUs, kitBrand });
+              return;
+            }
             const stocked = stockedFromCompetitorUs(kitUs);
             if (!stocked) return;
             if (stocked === "smaller-finger") {
@@ -1508,7 +1520,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         const us = reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
         // an odd size from the kit (5, 7, 9, 11) was rounded up to the chart: it sits "between" the two camera sizes
         const between = us != null && camPair != null && camRaw?.two === true && us === camPair.hi && reading.enteredUs != null && reading.enteredUs % 2 === 1 && reading.enteredUs === us - 1 ? reading.enteredUs : undefined;
-        return [{ id, us, between, shown: id === "kit" && us != null && reading.enteredUs != null && reading.enteredUs !== us ? reading.enteredUs : undefined, entered: us == null ? reading.enteredUs ?? undefined : undefined, dir: us == null ? (reading.tooLarge ? ("above" as const) : reading.belowChart ? ("below" as const) : undefined) : undefined }];
+        return [{ id, us, between, shown: id === "kit" && us != null && reading.enteredUs != null && reading.enteredUs !== us ? reading.enteredUs : undefined, entered: us == null ? reading.enteredUs ?? undefined : undefined, dir: us == null && !reading.noMatch ? (reading.tooLarge ? ("above" as const) : reading.belowChart ? ("below" as const) : undefined) : undefined, noMatch: us == null && reading.noMatch ? true : undefined }];
       }),
     });
     // the comfort / sizing-kit sentences go on a smaller second line, so the message takes less room
@@ -1622,7 +1634,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
                   {size === undefined ? (
                     <span className="vt-size dim">Not tried</span>
                   ) : size === null ? (
-                    <span className="vt-size dim">{(() => { const it = readings.find((item) => item.id === row.id); return it?.tooLarge ? "Bigger than our sizes" : it?.belowChart ? "Smaller than our sizes" : "No size"; })()}</span>
+                    <span className="vt-size dim">{(() => { const it = readings.find((item) => item.id === row.id); return it?.noMatch ? "Not in our sizes" : it?.tooLarge ? "Bigger than our sizes" : it?.belowChart ? "Smaller than our sizes" : "No size"; })()}</span>
                   ) : (
                     <span className="vt-size">{sizeText(row.id, size)}</span>
                   )}
@@ -1771,7 +1783,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
 
   if (screen === "linkdone") {
     const done = readings[0];
-    const sizeText = done?.tooLarge ? "Bigger than our sizes" : done?.belowChart ? "Smaller than our sizes" : done?.us != null ? `US ${done.us}` : "No size";
+    const sizeText = done?.noMatch ? "Not in our sizes" : done?.tooLarge ? "Bigger than our sizes" : done?.belowChart ? "Smaller than our sizes" : done?.us != null ? `US ${done.us}` : "No size";
     body = (
       <div className="velia-page">
         <div className="velia-head">
