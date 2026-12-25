@@ -16,13 +16,13 @@ const mono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Velia Ring 360° — Find your ring size",
+    default: "Velia Size Finder",
     template: "%s · Velia",
   },
   description:
-    "Measure your finger online, or order a sizing kit. Find the Velia Ring 360° size that feels right.",
+    "Find your Velia size from one photo of your hand. Confirm it with another method for a fit that feels right.",
   openGraph: {
-    title: "Velia Ring 360° — Find your ring size",
+    title: "Velia Size Finder",
     description:
       "Measure your finger, see one recommended size, and confirm a fit that stays secure.",
     type: "website",
