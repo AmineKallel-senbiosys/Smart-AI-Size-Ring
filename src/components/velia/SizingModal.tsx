@@ -1646,9 +1646,9 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
                 {(tipHover || tipPin) && (
                   <span className="vt3-panel" role="tooltip">
                     <span>We offer five sizing methods across two categories:</span>
-                    <span><b>Precision methods:</b> Jeweler&apos;s size and ring sizing kit.</span>
+                    <span><b>Precise methods:</b> Jeweler&apos;s size and ring sizing kit.</span>
                     <span><b>Digital estimates:</b> Camera, paper strip, and a ring you own.</span>
-                    <span>Our smart sizing engine combines your results to recommend your ideal Velia size.</span>
+                    <span><b>Our smart sizing engine combines your results to recommend your ideal Velia size.</b></span>
                   </span>
                 )}
               </span>
