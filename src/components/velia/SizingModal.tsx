@@ -441,6 +441,8 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     const stored = loadCalibration();
     setCalibration(stored);
     if (stored?.scale) setCalScale(stored.scale);
+    // opened from the phone's link on a screen that was calibrated before: no need to calibrate again
+    if (link && stored) setScreen(link.method === "strip" ? "strip" : "ring");
   }, []);
 
   useEffect(() => {
@@ -677,18 +679,21 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     } else goBack();
   };
 
-  // phone: wait for the computer to open the link and send the measurement back
+  // phone: wait for the computer to open the link and send the measurement back.
+  // It keeps listening afterwards, so a "Measure again" on the computer updates the result on the phone too.
+  const shareRev = useRef(0);
   useEffect(() => {
-    if (screen !== "share" || !shareCode) return;
+    if (!shareCode) return;
+    shareRev.current = 0;
     let alive = true;
     const timer = window.setInterval(() => {
       getLink(shareCode)
         .then((state) => {
           if (!alive) return;
           if (state.opened) setShareOpened(true);
-          if (state.result) {
-            alive = false;
-            window.clearInterval(timer);
+          const rev = state.rev ?? (state.result ? 1 : 0);
+          if (state.result && rev > shareRev.current) {
+            shareRev.current = rev;
             commit({ ...state.result, id: state.method });
           }
         })
@@ -699,7 +704,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
       window.clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, shareCode]);
+  }, [shareCode]);
 
   const copyShareLink = async (note = "Link copied") => {
     if (!shareCode) return;
@@ -975,6 +980,14 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         resume={resume}
         reopenId={reopen && ohSession ? ohSession.id : undefined}
         initialFinger={reopen ? ohFinger : undefined}
+        onLeave={
+          mobile
+            ? () => {
+                setPaired(false);
+                setScreen("gender");
+              }
+            : undefined
+        }
         onRestart={() => {
           setOhSession(null);
           setReopen(false);
@@ -1820,8 +1833,15 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           <h1 className="velia-h1">Your measurement is saved</h1>
           <p className="velia-desc">The result is already on your phone. You can close this page.</p>
         </div>
-        <p className="vl-done">{sizeText}</p>
-        <button type="button" className="velia-link vl-local" onClick={() => setScreen("cal")}>
+        <p className={`vl-done ${done?.us != null && !done.noMatch && !done.tooLarge && !done.belowChart ? "" : "txt"}`}>{sizeText}</p>
+        <button
+          type="button"
+          className="velia-link vl-local"
+          onClick={() => {
+            if (link?.method === "strip") setStripGuide(true);
+            setScreen(calibration ? (link?.method === "strip" ? "strip" : "ring") : "cal");
+          }}
+        >
           Measure again
         </button>
       </div>
@@ -1956,6 +1976,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
               initialFinger={ohFinger}
               previous={aiText ? { finger: ohFinger, display: aiText, hand: sizeRows(ohSession)?.hand } : undefined}
               onConnectedChange={() => {}}
+              onLeave={mobile ? () => setRetakeOpen(false) : undefined}
               onComplete={(done, finger) => applyRetake(done, finger)}
             />
           </div>

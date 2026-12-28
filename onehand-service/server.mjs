@@ -243,13 +243,14 @@ const server=http.createServer(async(req,res)=>{try{
  const lm=p.match(/^\/api\/link\/([a-z0-9]{4,12})$/i);
  if(lm){
   const l=links.get(lm[1].toLowerCase());if(!l)return reply(res,404,{error:'This link has expired. Open the method again on your phone.'});l.touched=Date.now();
-  if(req.method==='GET')return reply(res,200,{method:l.method,finger:l.finger,opened:l.opened,result:l.result});
+  if(req.method==='GET')return reply(res,200,{method:l.method,finger:l.finger,opened:l.opened,result:l.result,rev:l.rev||0});
   if(req.method==='PUT'){
    let b={};try{b=JSON.parse((await read(req,2000)).toString('utf8')||'{}');}catch{return reply(res,400,{error:'Bad request.'});}
    if(b.opened===true)l.opened=true;
    if(b.result&&typeof b.result==='object'){
     const r=b.result,num=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
     l.result={id:l.method,circMm:num(r.circMm),us:num(r.us),color:['green','red','black'].includes(r.color)?r.color:'black',belowChart:r.belowChart===true,tooLarge:r.tooLarge===true};
+    l.rev=(l.rev||0)+1;
     l.opened=true;
    }
    return reply(res,200,{ok:true});

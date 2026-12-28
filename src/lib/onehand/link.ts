@@ -6,7 +6,7 @@ import { fetchJSON } from "@/lib/onehand/engine";
 import type { FlowReading } from "@/components/explore/sizing-decision";
 
 export type LinkMethod = "ring" | "strip";
-export type LinkState = { method: LinkMethod; finger: string; opened: boolean; result: FlowReading | null };
+export type LinkState = { method: LinkMethod; finger: string; opened: boolean; result: FlowReading | null; /** counts every measurement sent, so the phone notices a new one */ rev?: number };
 
 const json = { "Content-Type": "application/json" };
 

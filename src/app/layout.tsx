@@ -20,11 +20,11 @@ export const metadata: Metadata = {
     template: "%s · Velia",
   },
   description:
-    "Find your Velia size from one photo of your hand. Confirm it with another method for a fit that feels right.",
+    "Measure your finger size with our AI and intelligent tools.",
   openGraph: {
     title: "Velia Size Finder",
     description:
-      "Measure your finger, see one recommended size, and confirm a fit that stays secure.",
+      "Measure your finger size with our AI and intelligent tools.",
     type: "website",
     images: [{ url: "/icon.png" }],
   },

@@ -32,6 +32,7 @@ export function OneHandPair({
   initialFinger,
   onRestart,
   previous,
+  onLeave,
 }: {
   /** /test: the phone stops at Recommended size */
   test?: boolean;
@@ -49,6 +50,8 @@ export function OneHandPair({
   onRestart?: () => void;
   /** a retake: the finger and size shown before (the phone compares it with the new photo) */
   previous?: { finger: FingerKey; display: string; hand?: HandSide };
+  /** phone: when given, the phone steps open straight away (no "Let's find your perfect size" page) and this is called when the customer goes back */
+  onLeave?: () => void;
 }) {
   const [session, setSession] = useState<OneHandSession | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +125,16 @@ export function OneHandPair({
 
   useEffect(() => onConnectedChange(connected), [connected, onConnectedChange]);
 
+  // phone: no start page, go straight to the photo steps as soon as the session is ready
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!onLeave || !mobile || !id || phoneOpen || connected || restoring || error || autoStarted.current) return;
+    autoStarted.current = true;
+    localRef.current = true;
+    writeJson(modeKey(PAIR_SESSION_KEY, test), { id, hand, gender, local: true });
+    setPhoneOpen(true);
+  }, [onLeave, mobile, id, phoneOpen, connected, restoring, error]);
+
   if (restoring) {
     return (
       <div className="oh-center">
@@ -144,6 +157,10 @@ export function OneHandPair({
           }
           localRef.current = false;
           if (id) writeJson(modeKey(PAIR_SESSION_KEY, test), { id, hand, gender });
+          if (onLeave) {
+            onLeave();
+            return;
+          }
           setPhoneOpen(false);
         }}
         onDone={(done, finger) => {
@@ -170,6 +187,14 @@ export function OneHandPair({
         <p className="velia-desc oh-sub">{(phase && PHASE_TEXT[phase]) || "Follow the steps on your phone."}</p>
         {phase === "processing" && <div className="oh-spin" role="status" aria-label="Measuring" />}
         {error && <div className="msg amber oh-msg">{error}</div>}
+      </div>
+    );
+  }
+
+  if (mobile && onLeave) {
+    return (
+      <div className="oh-center">
+        {error ? <div className="msg amber oh-msg">{error}</div> : <div className="oh-spin" role="status" aria-label="Loading" />}
       </div>
     );
   }

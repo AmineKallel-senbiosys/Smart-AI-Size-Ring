@@ -327,3 +327,22 @@
 .vt3-panel { position: absolute; left: 0; top: calc(100% + 8px); z-index: 20; display: flex; flex-direction: column; gap: 6px; width: max-content; max-width: min(380px, calc(100vw - 80px)); margin: 0; padding: 12px 16px; border-radius: 16px; background: #fff; color: #808080; font-size: 12px; line-height: 17px; font-weight: 400; text-align: left; white-space: normal; box-shadow: 0 4px 20px rgba(0,0,0,.2); pointer-events: none; }
 .vt3-panel b { color: #4d4d4d; font-weight: 600; }
 .vt3-head .vt3-panel, .vt3-head .vt3-panel span { text-align: left !important; }
+
+/* result table on phones: size measured and its buttons stay on one line, everything scales with the width of the table */
+.vt3 { container-type: inline-size; }
+@media (max-width: 640px) {
+  .vt3-head, .vt3-row { grid-template-columns: minmax(0, .8fr) minmax(0, 2.1fr) auto; column-gap: clamp(4px, 2cqw, 10px); }
+  .vt3-head { padding-left: clamp(10px, 4cqw, 16px); padding-right: clamp(10px, 4cqw, 16px); font-size: clamp(10px, 3cqw, 12px); }
+  .vt3-row { padding: 6px clamp(10px, 4cqw, 16px); min-height: 48px; }
+  .vt3-method b { font-size: clamp(11px, 3.6cqw, 14px); line-height: 1.25; }
+  .vt3-meas { flex-wrap: nowrap; gap: clamp(3px, 1.6cqw, 8px); }
+  .vt3-val { font-size: clamp(11px, 3.8cqw, 15px); }
+  .vt3-val.dim { font-size: clamp(10px, 3.2cqw, 13px); white-space: normal; }
+  .vt3-acts { gap: clamp(3px, 1.2cqw, 6px); }
+  .vt3-act { height: clamp(24px, 7.4cqw, 32px); padding: 0 clamp(6px, 2.6cqw, 14px); font-size: clamp(10px, 3.1cqw, 13px); border-radius: 999px; }
+  .vt3-our { font-size: clamp(12px, 4cqw, 16px); }
+  .vt3-head span:last-child { max-width: clamp(56px, 18cqw, 92px); }
+}
+
+/* the saved-measurement page on the computer: words are smaller than a size */
+.vl-done.txt { font-size: 28px; line-height: 34px; letter-spacing: -.5px; }
