@@ -346,3 +346,9 @@
 
 /* the saved-measurement page on the computer: words are smaller than a size */
 .vl-done.txt { font-size: 28px; line-height: 34px; letter-spacing: -.5px; }
+
+/* info bubble: anchored to the whole header row so it is as wide as the table allows, on every screen */
+.vt3-head { position: relative; }
+.vt3-head .vt3-method { position: static; }
+.vt3-head .vt3-panel { left: 0; right: auto; width: min(340px, 100%); max-width: 100%; box-sizing: border-box; white-space: normal; overflow-wrap: normal; word-break: normal; font-size: clamp(12px, 3.4cqw, 14px); line-height: 1.4; }
+.vt3-head .vt3-panel span { display: block; white-space: normal; }
