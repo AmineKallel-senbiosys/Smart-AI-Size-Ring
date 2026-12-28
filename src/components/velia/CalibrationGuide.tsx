@@ -210,7 +210,7 @@ export function CalibrationGuide({ kind, fingerLabel, onClose }: { kind: CalGuid
             ["Continue.", "We turn that length into your size."],
           ];
   const heading = { card: "Calibrate your screen", ring: "Measure your ring", strip: "Measure your strip" }[kind];
-  const title = { card: "Here is what you will do", ring: "Now, measure your ring", strip: "Now, measure your strip" }[kind];
+  const title = { card: "Let's turn your screen into a ruler", ring: "Now, measure your ring", strip: "Now, measure your strip" }[kind];
   const desc = {
     card: "A quick, one-time step so everything on screen shows at its true size.",
     ring: "Your ring tells us exactly how your finger measures. It takes a few seconds.",
@@ -229,21 +229,31 @@ export function CalibrationGuide({ kind, fingerLabel, onClose }: { kind: CalGuid
           <div className="velia-guide">
             <div className="velia-head">
               <h1 className="velia-h1">{title}</h1>
-              <p className="velia-desc">{desc}</p>
+              {kind !== "card" && <p className="velia-desc">{desc}</p>}
             </div>
-            <div className="velia-guide-fig cg-fig">
-              <Drawing kind={kind} />
-            </div>
-            <ol className="velia-guide-steps all">
-              {steps.map(([stepTitle, text], index) => (
-                <li key={stepTitle}>
-                  <span className="n">{index + 1}</span>
-                  <p>
-                    <strong>{stepTitle}</strong> <span>{text}</span>
-                  </p>
-                </li>
-              ))}
-            </ol>
+            {kind === "card" ? (
+              <img
+                className="cg-gif"
+                src="/velia/guide/calibrate-screen.gif?v=13"
+                alt="Every screen is different, but a standard bank card is always the same size. Hold a card against your screen: grab the circle, drag it left or right until the outline shrinks or grows to fit the card, then release it."
+              />
+            ) : (
+              <>
+                <div className="velia-guide-fig cg-fig">
+                  <Drawing kind={kind} />
+                </div>
+                <ol className="velia-guide-steps all">
+                  {steps.map(([stepTitle, text], index) => (
+                    <li key={stepTitle}>
+                      <span className="n">{index + 1}</span>
+                      <p>
+                        <strong>{stepTitle}</strong> <span>{text}</span>
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
           </div>
         </div>
         <div className="velia-m-foot" aria-hidden />

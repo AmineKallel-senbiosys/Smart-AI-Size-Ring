@@ -107,3 +107,5 @@
   .cs-ink { animation: none; stroke-dashoffset: 0; }
   .cs-pen { animation: none; opacity: 0; }
 }
+
+.cg-gif { display: block; width: 100%; max-width: 560px; height: auto; margin: 4px auto 0; }
