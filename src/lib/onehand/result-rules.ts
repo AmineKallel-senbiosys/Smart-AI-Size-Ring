@@ -223,12 +223,12 @@ function preciseWins(precise: Measure[], less: Measure[], rule: string): RuleRes
 /** R3: two measures that are too far apart (aText = the size(s) written for the first method) */
 function tooFar(aId: RuleMethod, aText: string, b: Measure): RuleResult {
   let action: string;
-  if (aId === "camera") action = isPrecise(b.id) ? `${cap(RECHECK[b.id])} or ${RECHECK.camera}.` : "Remeasure the methods you used or add a new one.";
+  if (aId === "camera") action = isPrecise(b.id) ? `${cap(RECHECK[b.id])} or ${RECHECK.camera}.` : "Measure your finger again with the methods used, or add a new one to confirm.";
   else if (isPrecise(aId) && isPrecise(b.id)) action = "Re-check your sizes or add a method.";
   else if (isPrecise(aId) || isPrecise(b.id)) {
     const [p, l] = isPrecise(aId) ? [aId, b.id] : [b.id, aId];
     action = `${cap(RECHECK[p])} or ${RECHECK[l]}.`;
-  } else action = "Remeasure the methods you used or add a new one.";
+  } else action = "Measure your finger again with the methods used, or add a new one to confirm.";
   const nm = (id: RuleMethod) => (id === "known" ? "jeweler's size" : SN[id]);
   return result("R3", `${cap(nm(aId))} (${aText}) and ${nm(b.id)} (US ${sz(b)}) are too far apart. ${action} ${KIT_LINE}`, null);
 }
@@ -251,7 +251,7 @@ function general(all: Measure[], hasCamera: boolean): RuleResult {
     const [a, b] = all;
     if (steps(a.us, b.us) >= 2) return tooFar(a.id, `US ${sz(a)}`, b);
     // the photo and the ring / paper strip, 1 size apart (R2 b, c)
-    if (a.id === "camera") return result("R2", `Photo says US ${a.us}, ${SN[b.id]} says US ${sz(b)}. Remeasure the methods you used or add a new one.`, null);
+    if (a.id === "camera") return result("R2", `Photo says US ${a.us}, ${SN[b.id]} says US ${sz(b)}. Measure your finger again with the methods used, or add a new one to confirm.`, null);
     return split(all);
   }
 
