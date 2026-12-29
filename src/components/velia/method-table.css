@@ -352,3 +352,15 @@
 .vt3-head .vt3-method { position: static; }
 .vt3-head .vt3-panel { left: 0; right: auto; width: min(340px, 100%); max-width: 100%; box-sizing: border-box; white-space: normal; overflow-wrap: normal; word-break: normal; font-size: clamp(12px, 3.4cqw, 14px); line-height: 1.4; }
 .vt3-head .vt3-panel span { display: block; white-space: normal; }
+
+/* (i) on phones: a pop-up that closes with the x or a tap outside */
+.vt3-pop-scrim { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.4); }
+.vt3-pop { position: relative; box-sizing: border-box; width: min(360px, 100%); max-height: calc(100dvh - 40px); overflow: auto; padding: 28px 22px 22px; border-radius: 22px; background: #fff; color: #4d4d4d; font-size: clamp(14px, 4vw, 16px); line-height: 1.45; box-shadow: 0 10px 40px rgba(0,0,0,.25); text-align: left; }
+.vt3-pop p { margin: 0 0 12px; }
+.vt3-pop p:last-child { margin-bottom: 0; color: #000; }
+.vt3-pop b { font-weight: 600; color: #222; }
+.vt3-pop-x { position: absolute; top: 6px; right: 8px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f3f3f3; color: #000; font-size: 22px; line-height: 1; cursor: pointer; }
+
+/* "first exchange is free" banner: grows and wraps with any screen */
+.vt-exchange, .velia-result[data-rows] .vt-exchange { height: auto; min-height: 36px; padding: 8px clamp(12px, 4vw, 18px); box-sizing: border-box; gap: 8px; text-align: left; font-size: clamp(12px, 3.6vw, 14px); line-height: 1.3; white-space: normal; max-width: calc(100% - 8px); border-radius: 22px; }
+.vt-exchange span { min-width: 0; overflow-wrap: anywhere; }

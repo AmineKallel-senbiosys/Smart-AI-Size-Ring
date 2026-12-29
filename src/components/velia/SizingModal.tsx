@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fingerPhrase, nextFingerAdvice } from "@/components/explore/FingerPlanStep";
 import { decideReadings, readingFromCirc, type FlowReading, type MethodId } from "@/components/explore/sizing-decision";
@@ -354,6 +355,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
   // info bubble of the result table: shown on hover, or kept open after a click until the next click elsewhere
   const [tipHover, setTipHover] = useState(false);
   const [tipPin, setTipPin] = useState(false);
+  const [tipPop, setTipPop] = useState(false);
   useEffect(() => {
     if (!tipPin) return;
     const close = () => setTipPin(false);
@@ -1645,18 +1647,19 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
                   type="button"
                   className="vt3-i"
                   aria-label="About the sizing methods"
-                  aria-expanded={tipHover || tipPin}
-                  onMouseEnter={() => setTipHover(true)}
+                  aria-expanded={mobile ? tipPop : tipHover || tipPin}
+                  onMouseEnter={() => !mobile && setTipHover(true)}
                   onMouseLeave={() => setTipHover(false)}
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={(event) => {
                     event.stopPropagation();
-                    setTipPin((on) => !on);
+                    if (mobile) setTipPop(true);
+                    else setTipPin((on) => !on);
                   }}
                 >
                   i
                 </button>
-                {(tipHover || tipPin) && (
+                {!mobile && (tipHover || tipPin) && (
                   <span className="vt3-panel" role="tooltip">
                     <span>We offer five sizing methods across two categories:</span>
                     <span><b>Precise methods:</b> Jeweler&apos;s size and ring sizing kit.</span>
@@ -1982,6 +1985,21 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           </div>
         </div>
       )}
+      {tipPop && mobile && typeof document !== "undefined" &&
+        createPortal(
+          <div className="vt3-pop-scrim" role="presentation" onClick={() => setTipPop(false)}>
+            <div className="vt3-pop" role="dialog" aria-modal="true" aria-label="About the sizing methods" onClick={(e) => e.stopPropagation()}>
+              <button type="button" className="vt3-pop-x" aria-label="Close" onClick={() => setTipPop(false)}>
+                ×
+              </button>
+              <p>We offer five sizing methods across two categories:</p>
+              <p><b>Precise methods:</b> Jeweler&apos;s size and ring sizing kit.</p>
+              <p><b>Digital estimates:</b> Camera, paper strip, and a ring you own.</p>
+              <p><b>Our smart sizing engine combines your results to recommend your ideal Velia size.</b></p>
+            </div>
+          </div>,
+          document.body,
+        )}
       {retakeNote && !retakeOpen && (
         <div className="velia-toast" role="status">
           {retakeNote}
