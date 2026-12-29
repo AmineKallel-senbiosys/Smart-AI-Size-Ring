@@ -1026,7 +1026,6 @@ html:has(.velia-pdp) main {
   margin: 0; font-size: 14px; line-height: 18px; color: #0a0a0a;
 }
 .velia-guide-steps p span { color: #808080; }
-.velia-guide-steps li:last-child { opacity: .45; }
 .velia-known {
   flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 24px;
 }
