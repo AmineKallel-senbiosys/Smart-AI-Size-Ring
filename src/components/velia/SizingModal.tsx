@@ -27,6 +27,7 @@ import {
   type StoredCalibration,
 } from "@/lib/calibration";
 import { diameterToCircumference, formatMm } from "@/lib/convert";
+import { SYSTEM_NAME, SYSTEM_SIZES, type RingSystem } from "@/lib/ring-systems";
 import {
   COMPETITOR_US_SIZES,
   fitBandFor,
@@ -52,8 +53,14 @@ const METHODS: { id: MethodId; title: string; sub: string; label: string }[] = [
   { id: "strip", title: "Paper strip", sub: "Wrap, mark, measure on screen", label: "Paper strip" },
 ];
 
+const KIT_TABS: { id: KitBrand; label: string }[] = [
+  { id: "oura", label: "Oura" },
+  { id: "ringconn", label: "RingConn" },
+  { id: "ultrahuman", label: "UltraHuman" },
+];
+
 const PICK_CARDS: { id: MethodId; title: string; sub: string }[] = [
-  { id: "known", title: "Convert my ring size", sub: "From a jeweler" },
+  { id: "known", title: "Convert my ring size", sub: "From a jeweler or another ring sizing kit" },
   { id: "kit", title: "Ring sizing kit", sub: "Another smart ring brand" },
   { id: "ring", title: "Measure a ring I own", sub: "Match a circle on screen" },
   { id: "strip", title: "Measure my finger with paper", sub: "Wrap a strip, mark it,\nmeasure on screen" },
@@ -78,6 +85,37 @@ const KNOWN_MAX_MM = 69.23;
 function measuredReading(id: MethodId, mm: number): FlowReading {
   return mm > KNOWN_MAX_MM ? { id, circMm: mm, us: null, color: "black", tooLarge: true } : readingFromCirc(id, mm);
 }
+/** The size as the jeweler's system wrote it ("US 8.5", "UK N½", "EU 54", "57.0 mm"): the messages quote this one. */
+function labelFor(id: string, reading: FlowReading): string | undefined {
+  if (id !== "known" || !reading.enteredSys) return undefined;
+  if (reading.enteredSys === "mm") return reading.circMm != null ? `${reading.circMm.toFixed(1)} mm` : undefined;
+  return reading.enteredPick ? `${SYSTEM_NAME[reading.enteredSys]} ${reading.enteredPick}` : undefined;
+}
+
+/** The US size to quote in a message: what the customer entered (kit US 5, jeweler US 8.5), not the chart size it was rounded to. UK / EU / mm entries are quoted as the nearest half US size. */
+function shownFor(id: string, us: number | null, reading: FlowReading): number | undefined {
+  if (us == null) return undefined;
+  if (id === "kit") return reading.enteredUs != null && reading.enteredUs !== us ? reading.enteredUs : undefined;
+  if (id === "known") {
+    let entered: number | null = null;
+    if (reading.enteredSys === "us" && reading.enteredPick) entered = Number(reading.enteredPick);
+    else if (reading.circMm != null) entered = Math.round(((reading.circMm - 36.53) / 2.5535) * 2) / 2;
+    return entered != null && Number.isFinite(entered) && entered !== us ? entered : undefined;
+  }
+  return undefined;
+}
+
+/** What the customer typed or picked for a method, shown in the size column when it has no Velia size. */
+function enteredText(id: string, reading: FlowReading | undefined): string | null {
+  if (!reading) return null;
+  if (id === "known") {
+    if (reading.enteredSys && reading.enteredSys !== "mm" && reading.enteredPick) return reading.enteredSys === "us" ? reading.enteredPick : `${SYSTEM_NAME[reading.enteredSys]} ${reading.enteredPick}`;
+    return reading.circMm != null ? `${reading.circMm.toFixed(1)} mm` : null;
+  }
+  if (id === "kit" && reading.enteredUs != null) return String(reading.enteredUs);
+  return null;
+}
+
 function knownReading(mm: number): FlowReading {
   return measuredReading("known", mm);
 }
@@ -90,6 +128,8 @@ const WHY_VELIA: [string, string][] = [
 ];
 
 const PICK_ART = { known: "/velia/pick-known.png", kit: "/velia/pick-kit.png?v=2", ring: "/velia/pick-ring2.png", strip: "/velia/pick-strip2.png" } as const;
+
+type KitBrand = NonNullable<FlowReading["kitBrand"]>;
 
 type RowId = "known" | "kit" | "camera" | "cameraLo" | "ring" | "strip";
 /** Fixed order of the result table. "sure" = we trust it, the others can be a mistake. */
@@ -400,11 +440,14 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
   const [pending, setPending] = useState<MethodId | null>(link?.method ?? null);
   const [calibration, setCalibration] = useState<StoredCalibration | null>(null);
   const [knownMm, setKnownMm] = useState(57);
+  // the jeweler's size system: mm (circumference), US, UK or EU; knownPick = the chip chosen in US / UK / EU
+  const [knownSys, setKnownSys] = useState<RingSystem>("mm");
+  const [knownPick, setKnownPick] = useState<string | null>(null);
   const [kitUs, setKitUs] = useState<number | null>(null);
   // "All Other sizing Kits" or "UltraHuman": same sizes and the same rules for now
   // kitBrand = the sizer the chosen size belongs to; kitTab = the tab being looked at (only one size is chosen across both)
-  const [kitBrand, setKitBrand] = useState<"other" | "ultrahuman">("other");
-  const [kitTab, setKitTab] = useState<"other" | "ultrahuman">("other");
+  const [kitBrand, setKitBrand] = useState<KitBrand>("oura");
+  const [kitTab, setKitTab] = useState<KitBrand>("oura");
   const [diameterMm, setDiameterMm] = useState(18.14);
   const [calScale, setCalScale] = useState(1);
   // the card must fit the free space of a small screen (e.g. a 13" laptop): the slider stops at what fits
@@ -556,7 +599,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
       if (!reading) return [];
       const us = reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
       const between = us != null && hubCam?.two === true && us === hubCam.hi && reading.enteredUs != null && reading.enteredUs % 2 === 1 && reading.enteredUs === us - 1 ? reading.enteredUs : undefined;
-      return [{ id, us, between, shown: id === "kit" && us != null && reading.enteredUs != null && reading.enteredUs !== us ? reading.enteredUs : undefined, entered: us == null ? reading.enteredUs ?? undefined : undefined, dir: us == null && !reading.noMatch ? (reading.tooLarge ? ("above" as const) : reading.belowChart ? ("below" as const) : undefined) : undefined, noMatch: us == null && reading.noMatch ? true : undefined }];
+      return [{ id, us, between, shown: shownFor(id, us, reading), label: labelFor(id, reading), entered: us == null ? reading.enteredUs ?? undefined : undefined, dir: us == null && !reading.noMatch ? (reading.tooLarge ? ("above" as const) : reading.belowChart ? ("below" as const) : undefined) : undefined, noMatch: us == null && reading.noMatch ? true : undefined }];
     }),
   });
   const finishConfirmed = () => {
@@ -606,10 +649,16 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     // Opening a method again edits it: its saved value is put back on screen.
     const prior = readings.find((reading) => reading.id === id);
     if (id === "known" && prior?.circMm != null) setKnownMm(Math.min(80, Math.max(40, +prior.circMm.toFixed(1))));
+    if (id === "known") {
+      // reopen on the system and the size the customer chose
+      setKnownSys(prior?.enteredSys ?? "mm");
+      setKnownPick(prior?.enteredPick ?? null);
+    }
     if (id === "kit") {
       setKitUs(prior?.enteredUs ?? null);
-      setKitBrand(prior?.kitBrand ?? "other");
-      setKitTab(prior?.kitBrand ?? "other");
+      const priorBrand: KitBrand = !prior?.kitBrand || prior.kitBrand === "other" ? "oura" : prior.kitBrand;
+      setKitBrand(priorBrand);
+      setKitTab(priorBrand);
     }
     if (id === "ring" && prior?.circMm != null) setDiameterMm(+Math.min(RING_MAX_MM, Math.max(RING_MIN_MM, prior.circMm / Math.PI)).toFixed(1));
     if (id === "strip" && prior?.circMm != null) setStripMm(Math.min(STRIP_MAX_MM, Math.max(STRIP_MIN_MM, prior.circMm)));
@@ -1223,44 +1272,85 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
   }
 
   if (screen === "known") {
+    const sysSizes = knownSys === "mm" ? null : SYSTEM_SIZES[knownSys];
+    const pickedLabel = knownSys === "mm" ? `${knownMm.toFixed(1)} mm` : knownPick != null ? `${SYSTEM_NAME[knownSys]} ${knownPick}` : null;
     body = (
       <div className="velia-page">
         <div className="velia-head">
-          <h1 className="velia-h1">What size did the jeweler give you?</h1>
-          <p className="velia-desc">For your {fingerLabel}. Use the circumference in millimetres.</p>
+          <h1 className="velia-h1">Convert my ring size</h1>
+          <p className="velia-desc">From a jeweler or another ring sizing kit</p>
         </div>
-        <div className="velia-known" style={{ flexDirection: "column", gap: 28 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24 }}>
-            <button type="button" aria-label="Smaller" className="pill light" style={{ width: 40, padding: 0 }} onClick={() => setKnownMm((v) => Math.max(40, +(v - 0.1).toFixed(1)))}>−</button>
-            <div style={{ minWidth: 120, textAlign: "center" }}>
-              <p className="velia-desc" style={{ margin: 0 }}>Millimetres</p>
-              <p className="velia-h1" style={{ fontSize: 56, lineHeight: 1, marginTop: 8 }}>{knownMm.toFixed(1)}</p>
-              {(() => {
-                const r = knownReading(knownMm);
-                const text = r.noMatch ? "Not in our sizes" : r.tooLarge ? "Bigger than our sizes" : r.belowChart ? "Smaller than our sizes" : r.us != null ? `US ${r.us}` : null;
-                return text ? <p className="velia-desc" style={{ margin: "10px 0 0", fontSize: 18, color: "#0a0a0a" }}>{text}</p> : null;
-              })()}
+        <div className="seg velia-region" role="group" aria-label="Size system" style={{ width: "100%" }}>
+          {(["mm", "us", "uk", "eu"] as const).map((sys) => (
+            <button
+              key={sys}
+              type="button"
+              className={knownSys === sys ? "on" : ""}
+              aria-pressed={knownSys === sys}
+              onClick={() => {
+                setKnownSys(sys);
+                setKnownPick(null);
+              }}
+            >
+              {SYSTEM_NAME[sys]}
+            </button>
+          ))}
+        </div>
+        {sysSizes ? (
+          <>
+            <div className="velia-grid velia-known-grid" style={{ maxHeight: "min(272px, 42vh)", overflowY: "auto", alignContent: "start" }}>
+              {sysSizes.map((size) => (
+                <button
+                  key={size.label}
+                  type="button"
+                  className={`gchip ${knownPick === size.label ? "on" : ""}`}
+                  onClick={() => {
+                    setKnownPick(size.label);
+                    setKnownMm(Math.min(80, Math.max(40, size.mm)));
+                  }}
+                >
+                  {size.label}
+                </button>
+              ))}
             </div>
-            <button type="button" aria-label="Larger" className="pill light" style={{ width: 40, padding: 0 }} onClick={() => setKnownMm((v) => Math.min(80, +(v + 0.1).toFixed(1)))}>+</button>
+            {knownSys === "eu" && <p className="velia-desc" style={{ marginTop: 12 }}>EU (ISO) sizes are the inner circumference in mm.</p>}
+          </>
+        ) : (
+          <div className="velia-known" style={{ flexDirection: "column", gap: 28 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24 }}>
+              <button type="button" aria-label="Smaller" className="pill light" style={{ width: 40, padding: 0 }} onClick={() => setKnownMm((v) => Math.max(40, +(v - 0.1).toFixed(1)))}>−</button>
+              <div style={{ minWidth: 120, textAlign: "center" }}>
+                <p className="velia-desc" style={{ margin: 0 }}>Inner circumference, in mm</p>
+                <p className="velia-h1" style={{ fontSize: 56, lineHeight: 1, marginTop: 8 }}>{knownMm.toFixed(1)}</p>
+                {(() => {
+                  const r = knownReading(knownMm);
+                  const text = r.noMatch ? "Not in our sizes" : r.tooLarge ? "Bigger than our sizes" : r.belowChart ? "Smaller than our sizes" : r.us != null ? `US ${r.us}` : null;
+                  return text ? <p className="velia-desc" style={{ margin: "10px 0 0", fontSize: 18, color: "#0a0a0a" }}>{text}</p> : null;
+                })()}
+              </div>
+              <button type="button" aria-label="Larger" className="pill light" style={{ width: 40, padding: 0 }} onClick={() => setKnownMm((v) => Math.min(80, +(v + 0.1).toFixed(1)))}>+</button>
+            </div>
+            <input
+              type="range"
+              className="velia-range"
+              style={{ width: "min(420px, 80%)" }}
+              min={40}
+              max={80}
+              step={0.1}
+              value={knownMm}
+              onChange={(event) => setKnownMm(+(+event.target.value).toFixed(1))}
+              aria-label="Circumference in millimetres"
+            />
           </div>
-          <input
-            type="range"
-            className="velia-range"
-            style={{ width: "min(420px, 80%)" }}
-            min={40}
-            max={80}
-            step={0.1}
-            value={knownMm}
-            onChange={(event) => setKnownMm(+(+event.target.value).toFixed(1))}
-            aria-label="Circumference in millimetres"
-          />
-        </div>
+        )}
       </div>
     );
     footer = (
       <div className="velia-f-row">
         <Pill tone="light" back onClick={goBack}>Back</Pill>
-        <Pill onClick={() => commit(knownReading(knownMm))}>Save {knownMm.toFixed(1)} mm</Pill>
+        <Pill disabled={pickedLabel == null} onClick={() => commit({ ...knownReading(knownMm), enteredSys: knownSys, enteredPick: knownSys === "mm" ? undefined : knownPick ?? undefined })}>
+          {pickedLabel ? `Save ${pickedLabel}` : "Save"}
+        </Pill>
       </div>
     );
   }
@@ -1272,13 +1362,12 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           <h1 className="velia-h1">Which sizer felt comfortable on your {fingerLabel}?</h1>
           <p className="velia-desc">Pick the size you&apos;d happily wear all day.</p>
         </div>
-        <div className="seg velia-region" role="group" aria-label="Size system">
-          <button type="button" className={kitTab === "other" ? "on" : ""} aria-pressed={kitTab === "other"} onClick={() => setKitTab("other")}>
-            Other Brands sizing kits
-          </button>
-          <button type="button" className={kitTab === "ultrahuman" ? "on" : ""} aria-pressed={kitTab === "ultrahuman"} onClick={() => setKitTab("ultrahuman")}>
-            Indian smart ring
-          </button>
+        <div className="seg velia-region" role="group" aria-label="Sizing kit brand" style={{ width: "100%" }}>
+          {KIT_TABS.map((tab) => (
+            <button key={tab.id} type="button" className={kitTab === tab.id ? "on" : ""} aria-pressed={kitTab === tab.id} onClick={() => setKitTab(tab.id)}>
+              {tab.label}
+            </button>
+          ))}
         </div>
         <div className="velia-grid">
           {COMPETITOR_US_SIZES.map((size) => (
@@ -1569,7 +1658,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         const us = reading.us != null && !reading.belowChart && !reading.tooLarge ? Number(reading.us) : null;
         // an odd size from the kit (5, 7, 9, 11) was rounded up to the chart: it sits "between" the two camera sizes
         const between = us != null && camPair != null && camRaw?.two === true && us === camPair.hi && reading.enteredUs != null && reading.enteredUs % 2 === 1 && reading.enteredUs === us - 1 ? reading.enteredUs : undefined;
-        return [{ id, us, between, shown: id === "kit" && us != null && reading.enteredUs != null && reading.enteredUs !== us ? reading.enteredUs : undefined, entered: us == null ? reading.enteredUs ?? undefined : undefined, dir: us == null && !reading.noMatch ? (reading.tooLarge ? ("above" as const) : reading.belowChart ? ("below" as const) : undefined) : undefined, noMatch: us == null && reading.noMatch ? true : undefined }];
+        return [{ id, us, between, shown: shownFor(id, us, reading), label: labelFor(id, reading), entered: us == null ? reading.enteredUs ?? undefined : undefined, dir: us == null && !reading.noMatch ? (reading.tooLarge ? ("above" as const) : reading.belowChart ? ("below" as const) : undefined) : undefined, noMatch: us == null && reading.noMatch ? true : undefined }];
       }),
     });
     // the main sentence, then smaller lines under it (sizing kit match, comfort line, sizing kit line)
@@ -1701,10 +1790,17 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
                   <span className="vt3-method">
                     <b>{row.title}</b>
                   </span>
-                  <span className="vt3-val">
+                  {size == null && enteredText(row.id, reading) && <span className="vt3-val vt3-ent">{enteredText(row.id, reading)}</span>}
+                  <span className="vt3-val vt3-note">
                     {size == null
                       ? reading?.noMatch ? "Not in our sizes" : reading?.tooLarge ? "Bigger than our sizes" : reading?.belowChart ? "Smaller than our sizes" : "No size"
-                      : sizeText(row.id, size).replace(/^US /, "")}
+                      : row.id === "known" && reading?.enteredSys && reading.enteredSys !== "mm" && reading.enteredPick
+                        ? reading.enteredSys === "us"
+                          ? reading.enteredPick
+                          : `${SYSTEM_NAME[reading.enteredSys]} ${reading.enteredPick}`
+                        : row.id === "known" && reading?.enteredSys === "mm" && reading.circMm != null
+                          ? `${reading.circMm.toFixed(1)} mm`
+                          : sizeText(row.id, size).replace(/^US /, "")}
                   </span>
                   <button
                     type="button"

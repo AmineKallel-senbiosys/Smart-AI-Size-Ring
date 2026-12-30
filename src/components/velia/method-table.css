@@ -417,3 +417,32 @@
   .vt3 .vt3-method b { font-size: 12.5px; line-height: 16px; }
 }
 .vt3 .vt3-ic, .vt3 .vt3-ic-gap { grid-column: 5; }
+.vt3 .vt3-val { overflow: visible; }
+@media (max-width: 480px) {
+  .vt3 .vt3-row, .vt3 .vt3-row.none { grid-template-columns: 86px 40px 112px minmax(0, 1fr) 32px; }
+  .vt3 .vt3-val { font-size: 14px; }
+}
+
+/* "Smaller / Bigger than our sizes": the chip keeps its place, the note sits between the chip and the action icon */
+.vt3 .vt3-row.none { grid-template-columns: 186px 50px 140px minmax(0, 1fr) 32px; }
+.vt3 .vt3-row.none > * { grid-row: 1; }
+.vt3 .vt3-row.none .vt3-method { grid-column: 1; }
+.vt3 .vt3-row.none .vt3-chip { grid-column: 3; justify-self: start; }
+.vt3 .vt3-row.none .vt3-val { grid-column: 4; text-align: left; padding-left: 4px; }
+.vt3 .vt3-row.none .vt3-ic, .vt3 .vt3-row.none .vt3-ic-gap { grid-column: 5; }
+@media (max-width: 480px) {
+  .vt3 .vt3-row.none { grid-template-columns: 78px 0 108px minmax(0, 1fr) 32px; column-gap: 6px; }
+  .vt3 .vt3-row.none .vt3-val { font-size: 11px; line-height: 14px; padding-left: 2px; }
+}
+@media (max-width: 480px) {
+  .vt3 .vt3-row, .vt3 .vt3-row.none { grid-template-columns: 72px 36px 96px minmax(0, 1fr) 32px; column-gap: 6px; padding: 8px 8px 8px 12px; }
+  .vt3 .vt3-chip { padding-left: 6px; padding-right: 6px; }
+  .vt3 .vt3-row.none .vt3-val { font-size: 11px; line-height: 14px; padding-left: 2px; }
+}
+@media (max-width: 480px) { .vt3 .vt3-method b { font-size: 12px; letter-spacing: -.1px; } }
+
+/* a method with no Velia size: what the customer entered takes the size column, the note stays between chip and icon */
+.vt3 .vt3-row.none .vt3-val.vt3-ent { grid-column: 2; text-align: left; font-size: 15px; line-height: 20px; color: #000; font-weight: 500; white-space: nowrap; padding-left: 0; }
+.vt3 .vt3-row.none .vt3-val.vt3-note { grid-column: 4; }
+@media (max-width: 480px) { .vt3 .vt3-row.none .vt3-val.vt3-ent { font-size: 14px; } }
+@media (max-width: 480px) { .vt3 .vt3-row.none .vt3-val.vt3-ent { font-size: 13px; letter-spacing: -.2px; } }

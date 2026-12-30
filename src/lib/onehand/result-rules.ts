@@ -24,6 +24,8 @@ export type RuleInput = {
     between?: number;
     /** the size the customer typed in when it is outside our sizes (e.g. 13): shown in the message */
     entered?: number;
+    /** how the customer wrote this size, with its system ("US 8.5", "UK N½", "EU 54", "57.0 mm"): messages quote it as is instead of "US <chart size>" */
+    label?: string;
     /** the size the customer actually entered when it was rounded up to the chart (kit US 5 -> chart US 6): messages quote this one */
     shown?: number;
     /** that size is above or below our range (decides "slimmer" or "bigger" finger in the message) */
@@ -73,15 +75,17 @@ const ORDER: RuleMethod[] = ["camera", "known", "kit", "ring", "strip"];
 const isPrecise = (id: RuleMethod) => id === "known" || id === "kit";
 
 /** "US 13 is above our range." (the size the customer typed, when we know it) */
-const rangeLead = (entered?: number, dir?: "above" | "below", noMatch?: boolean) =>
-  noMatch ? `${entered != null ? `US ${entered}` : "This size"} is inside our range but has no match with our sizes.` : `${entered != null ? `US ${entered}` : "This size"} is ${dir ?? "outside"} our range.`;
+const rangeLead = (entered?: number, dir?: "above" | "below", noMatch?: boolean, label?: string) => {
+  const what = label ?? (entered != null ? `US ${entered}` : "This size");
+  return noMatch ? `${what} is inside our range but has no match with our sizes.` : `${what} is ${dir ?? "outside"} our range.`;
+};
 /** R10: one method gave a size outside our sizes */
-function rangeMessage(id: RuleMethod, entered?: number, dir?: "above" | "below", noMatch?: boolean): string {
+function rangeMessage(id: RuleMethod, entered?: number, dir?: "above" | "below", noMatch?: boolean, label?: string): string {
   const who = cap(SUBJ[id]);
-  const size = entered != null ? ` US ${entered}` : "";
+  const size = label ? ` ${label}` : entered != null ? ` US ${entered}` : "";
   const lead = noMatch
     ? `${who} says${size || " a size"}, inside our range but with no match in our sizes. Try a different finger: Velia works on any of them.`
-    : `${who} ${entered != null ? `says US ${entered}, ${dir ?? "outside"} our range.` : `size is ${dir ?? "outside"} our range.`} Try a ${dir === "below" ? "wider" : dir === "above" ? "slimmer" : "different"} finger: Velia works on any of them.`;
+    : `${who} ${size ? `says${size}, ${dir ?? "outside"} our range.` : `size is ${dir ?? "outside"} our range.`} Try a ${dir === "below" ? "wider" : dir === "above" ? "slimmer" : "different"} finger: Velia works on any of them.`;
   return `${lead} Or ${REDO[id]}.`;
 }
 
@@ -97,9 +101,11 @@ const says = (ids: RuleMethod[]) => (ids.length > 1 ? "say" : "says");
 const steps = (a: number, b: number) => Math.round(Math.abs(a - b) / 2);
 const usList = (sizes: number[]) => `US ${join([...sizes].sort((a, b) => a - b).map(String))}`;
 
-type Measure = { id: RuleMethod; us: number; shown?: number };
+type Measure = { id: RuleMethod; us: number; shown?: number; label?: string };
 /** the size to quote for a method: what the customer entered (US 5), not the chart size it was rounded to (US 6) */
 const sz = (m: { us: number; shown?: number }) => m.shown ?? m.us;
+/** the size of one method as the customer wrote it: "US 8.5", "UK N½", "EU 54", "57.0 mm" */
+const q = (m: { us: number; shown?: number; label?: string }) => m.label ?? `US ${sz(m)}`;
 
 const result = (rule: string, message: string, size: number | null): RuleResult => ({ rule, message, size, tone: size != null ? "ok" : "check" });
 
@@ -147,7 +153,7 @@ export function ruleMessage(input: RuleInput): RuleResult {
 
 function ruleCore(input: RuleInput): RuleResult {
   const { camera } = input;
-  const sized = input.others.filter((o) => o.us != null).map((o) => ({ id: o.id as RuleMethod, us: o.us as number, between: o.between, shown: o.shown }));
+  const sized = input.others.filter((o) => o.us != null).map((o) => ({ id: o.id as RuleMethod, us: o.us as number, between: o.between, shown: o.shown, label: o.label }));
   const outside = input.others.filter((o) => o.us == null);
 
   // ---- R14: the two precise methods (jeweler and sizing kit) disagree by 1 size: nobody can say which one is right
@@ -157,7 +163,7 @@ function ruleCore(input: RuleInput): RuleResult {
     const big = Math.max(jeweler.us, kit.us);
     return result(
       "R14",
-      `${cap(SUBJ.known)} says US ${sz(jeweler)}, ${SUBJ.kit} says US ${sz(kit)}. We recommend US ${big}. ${COMFORT_LINE} Unsure? Redo your measurements.`,
+      `${cap(SUBJ.known)} says ${q(jeweler)}, ${SUBJ.kit} says ${q(kit)}. We recommend US ${big}. ${COMFORT_LINE} Unsure? Redo your measurements.`,
       big,
     );
   }
@@ -169,7 +175,7 @@ function ruleCore(input: RuleInput): RuleResult {
       const entered = outside[0].entered;
       const dir = outside[0].dir;
       const noMatch = outside[0].noMatch;
-      return result("R10", rangeMessage(id, entered, dir, noMatch), null);
+      return result("R10", rangeMessage(id, entered, dir, noMatch, outside[0].label), null);
     }
     if (camera) return result("R6", "Your photo is done. Add one more method and we'll recommend your size.", null);
     return result("R9", "We couldn't measure your finger from this photo. Retake it with your hand flat and in good light, or try another method.", null);
@@ -183,7 +189,7 @@ function ruleCore(input: RuleInput): RuleResult {
   if (measures.length === 1) {
     const only = measures[0];
     return isPrecise(only.id)
-      ? result("R9", `${cap(SUBJ[only.id])} says US ${sz(only)}, so we recommend US ${only.us}. Want to double-check? ${cap(REDO.camera)}.`, only.us)
+      ? result("R9", `${cap(SUBJ[only.id])} says ${q(only)}, so we recommend US ${only.us}. Want to double-check? ${cap(REDO.camera)}.`, only.us)
       : result("R9", `${cap(SUBJ[only.id])} says US ${only.us}. ${cap(REDO.camera)} or add another method to confirm your size.`, null);
   }
   return general(measures, camera != null);
@@ -200,18 +206,18 @@ function preciseWins(precise: Measure[], less: Measure[], rule: string): RuleRes
   if (precise.length === 1 && less.length === 1) {
     return result(
       rule,
-      `${cap(SUBJ[pIds[0]])} says US ${sz(precise[0])}, ${SUBJ[lIds[0]]} says US ${sz(less[0])}. We recommend US ${p}.${comfort} Unsure? ${cap(REDO[lIds[0]])}${noPhoto ? ` or ${REDO.camera}` : ""}.`,
+      `${cap(SUBJ[pIds[0]])} says ${q(precise[0])}, ${SUBJ[lIds[0]]} says ${q(less[0])}. We recommend US ${p}.${comfort} Unsure? ${cap(REDO[lIds[0]])}${noPhoto ? ` or ${REDO.camera}` : ""}.`,
       p,
     );
   }
   // R11 (precise methods smaller: the bigger group is named first) / R12 (precise methods bigger)
-  const pText = `${cap(own(pIds))} ${says(pIds)} US ${sz(precise[0])}`;
-  const lText = `${own(lIds)} ${says(lIds)} US ${sz(less[0])}`;
+  const pText = `${cap(own(pIds))} ${says(pIds)} ${q(precise[0])}`;
+  const lText = `${own(lIds)} ${says(lIds)} ${q(less[0])}`;
   return result(
     rule,
     p > l
       ? `${pText}, ${lText}. We recommend US ${p}.${comfort} Unsure? ${cap(redoList(lIds))}.`
-      : `${cap(own(lIds))} ${says(lIds)} US ${sz(less[0])}, ${own(pIds)} ${says(pIds)} US ${sz(precise[0])}. We recommend US ${p}. Unsure? ${cap(redoList(lIds))}.`,
+      : `${cap(own(lIds))} ${says(lIds)} ${q(less[0])}, ${own(pIds)} ${says(pIds)} ${q(precise[0])}. We recommend US ${p}. Unsure? ${cap(redoList(lIds))}.`,
     p,
   );
 }
@@ -221,8 +227,7 @@ function tooFar(aId: RuleMethod, aText: string, b: Measure, hasCamera = true): R
   const name = (id: RuleMethod) => (id === "known" ? "your jeweler's size" : SUBJ[id]);
   if (!hasCamera) {
     // R9g: no photo
-    const aUs = aText.replace(/^US /, "");
-    const lead = `${cap(SUBJ[aId])} says US ${aUs}, ${SUBJ[b.id]} says US ${sz(b)}. That's too far apart to recommend a size.`;
+    const lead = `${cap(SUBJ[aId])} says ${aText}, ${SUBJ[b.id]} says ${q(b)}. That's too far apart to recommend a size.`;
     if (isPrecise(aId) && isPrecise(b.id)) return result("R3", `${lead} Check your jeweler's size and your sizing kit, or add another method.`, null);
     if (isPrecise(aId) || isPrecise(b.id)) {
       const [pId, lId] = isPrecise(aId) ? [aId, b.id] : [b.id, aId];
@@ -231,7 +236,7 @@ function tooFar(aId: RuleMethod, aText: string, b: Measure, hasCamera = true): R
     return result("R3", `${lead} Redo both, or add another method.`, null);
   }
   const action = aId === "camera" && isPrecise(b.id) ? `${cap(REDO[b.id])}, ${REDO.camera}, or add another method.` : "Redo both, or add another method.";
-  return result("R3", `${cap(name(aId))} (${aText}) and ${name(b.id)} (US ${sz(b)}) are too far apart. ${action}`, null);
+  return result("R3", `${cap(name(aId))} (${aText}) and ${name(b.id)} (${q(b)}) are too far apart. ${action}`, null);
 }
 
 /** one size per method: R1, R2, R3, R4, R5, R9 (several methods), R11, R12, R13 */
@@ -254,11 +259,11 @@ function general(all: Measure[], hasCamera: boolean): RuleResult {
 
   if (all.length === 2) {
     const [a, b] = all;
-    if (steps(a.us, b.us) >= 2) return tooFar(a.id, `US ${sz(a)}`, b, hasCamera);
+    if (steps(a.us, b.us) >= 2) return tooFar(a.id, q(a), b, hasCamera);
     // the photo and the ring / paper strip, 1 size apart (R2 b, c)
-    if (a.id === "camera") return result("R2", `Your photo says US ${a.us}, ${SUBJ[b.id]} says US ${sz(b)}. Redo both, or add another method to confirm your size.`, null);
+    if (a.id === "camera") return result("R2", `Your photo says US ${a.us}, ${SUBJ[b.id]} says ${q(b)}. Redo both, or add another method to confirm your size.`, null);
     // two less precise methods, no photo, 1 size apart (R9f)
-    if (!isPrecise(a.id) && !isPrecise(b.id)) return result("R9", `${cap(SUBJ[a.id])} says US ${sz(a)}, ${SUBJ[b.id]} says US ${sz(b)}. Redo a measurement, or add another method to confirm your size.`, null);
+    if (!isPrecise(a.id) && !isPrecise(b.id)) return result("R9", `${cap(SUBJ[a.id])} says ${q(a)}, ${SUBJ[b.id]} says ${q(b)}. Redo a measurement, or add another method to confirm your size.`, null);
     return split(all);
   }
 
@@ -324,10 +329,10 @@ function twoSizes(lo: number, hi: number, sized: (Measure & { between?: number }
     }
     if (outsideBy(m.us) === 1) {
       if (isPrecise(m.id) && m.us > hi) {
-        return result("R7", `Your photo says ${pair}, ${SUBJ[m.id]} says US ${sz(m)}. We recommend US ${m.us}. ${COMFORT_LINE} Unsure? ${cap(REDO.camera)}.`, m.us);
+        return result("R7", `Your photo says ${pair}, ${SUBJ[m.id]} says ${q(m)}. We recommend US ${m.us}. ${COMFORT_LINE} Unsure? ${cap(REDO.camera)}.`, m.us);
       }
-      if (isPrecise(m.id)) return result("R7", `Your photo says ${pair}, ${SUBJ[m.id]} says US ${sz(m)}. ${cap(REDO[m.id])}, ${REDO.camera}, or add another method.`, null);
-      return result("R7", `Your photo says ${pair}, ${SUBJ[m.id]} says US ${sz(m)}. Redo both, or add another method to confirm your size.`, null);
+      if (isPrecise(m.id)) return result("R7", `Your photo says ${pair}, ${SUBJ[m.id]} says ${q(m)}. ${cap(REDO[m.id])}, ${REDO.camera}, or add another method.`, null);
+      return result("R7", `Your photo says ${pair}, ${SUBJ[m.id]} says ${q(m)}. Redo both, or add another method to confirm your size.`, null);
     }
     return tooFar("camera", pair, m);
   }
@@ -353,7 +358,7 @@ function twoSizes(lo: number, hi: number, sized: (Measure & { between?: number }
       const comfort = sp > against[0].us ? ` ${COMFORT_LINE}` : "";
       return result(
         "R8-B",
-        `Your photo says ${pair}, ${own(pIds)} ${says(pIds)} US ${sz(precise[0])} and ${own(aIds)} ${says(aIds)} US ${sz(against[0])}. We recommend US ${sp}.${comfort} Unsure? ${cap(redoList(aIds))}.`,
+        `Your photo says ${pair}, ${own(pIds)} ${says(pIds)} ${q(precise[0])} and ${own(aIds)} ${says(aIds)} ${q(against[0])}. We recommend US ${sp}.${comfort} Unsure? ${cap(redoList(aIds))}.`,
         sp,
       );
     }
@@ -368,7 +373,7 @@ function twoSizes(lo: number, hi: number, sized: (Measure & { between?: number }
     const rest = sized.filter((m) => m !== f);
     const s = rest[0].us;
     if (rest.every((m) => m.us === s) && inPair(s)) {
-      if (isPrecise(f.id)) return result("R8-C", `${cap(SUBJ[f.id] === "your jeweler" ? "your jeweler's size" : SUBJ[f.id])} (US ${sz(f)}) doesn't match your other measurements. Please check ${f.id === "known" ? "your jeweler's size" : SUBJ[f.id]}.`, null);
+      if (isPrecise(f.id)) return result("R8-C", `${cap(SUBJ[f.id] === "your jeweler" ? "your jeweler's size" : SUBJ[f.id])} (${q(f)}) doesn't match your other measurements. Please check ${f.id === "known" ? "your jeweler's size" : SUBJ[f.id]}.`, null);
       // only less precise methods agree: the bigger size, unless two or more of them agree on the smaller one
       const rec = rest.some((m) => isPrecise(m.id)) || s === hi || rest.length >= 2 ? s : hi;
       const base = rec === s ? `${cap(own(["camera", ...rest.map((m) => m.id)]))} ${says(["camera", ...rest.map((m) => m.id)])} US ${s}` : `Your photo says ${pair}, and ${own(rest.map((m) => m.id))} ${says(rest.map((m) => m.id))} US ${s}`;
@@ -400,19 +405,19 @@ export function hubHeadline(input: RuleInput): { lead: string; accent: string } 
   if (res.rule === "R14") {
     const known = input.others.find((m) => m.id === "known");
     const kit = input.others.find((m) => m.id === "kit");
-    return { lead: `Your jeweler's size says US ${known?.shown ?? known?.us} and your sizing kit says US ${kit?.shown ?? kit?.us}.`, accent: `We recommend US ${res.size}, or check both sizes.` };
+    return { lead: `Your jeweler's size says ${known?.label ?? `US ${known?.shown ?? known?.us}`} and your sizing kit says ${kit?.label ?? `US ${kit?.shown ?? kit?.us}`}.`, accent: `We recommend US ${res.size}, or check both sizes.` };
   }
   if (res.rule === "R13") {
     return { lead: `Your methods give ${distinct.length} different sizes (${usList(distinct)}).`, accent: "Check your entries or redo a measurement." };
   }
   if (res.rule === "R10") {
-    const out = input.others.find((m) => m.us == null && isPrecise(m.id) && m.entered != null);
+    const out = input.others.find((m) => m.us == null && isPrecise(m.id) && (m.entered != null || m.label));
     const outAny = input.others.find((m) => m.us == null);
-    return { lead: out ? rangeLead(out.entered, out.dir, out.noMatch) : outAny ? `${cap(OWN[outAny.id])} size is ${outAny.dir ?? "outside"} our range.` : "That size is outside our range.", accent: more ? "Redo it, add another method, or try another finger." : "Redo it, or try another finger." };
+    return { lead: out ? rangeLead(out.entered, out.dir, out.noMatch, out.label) : outAny ? `${cap(OWN[outAny.id])} size is ${outAny.dir ?? "outside"} our range.` : "That size is outside our range.", accent: more ? "Redo it, add another method, or try another finger." : "Redo it, or try another finger." };
   }
   if (res.size != null) {
     const only = input.others.length === 1 && !input.camera ? input.others[0] : null;
-    if (used === 1 && only) return { lead: `${cap(OWN[only.id])} says US ${only.shown ?? only.us}.`, accent: more ? "Confirm it with another method." : "See your table." };
+    if (used === 1 && only) return { lead: `${cap(OWN[only.id])} says ${only.label ?? `US ${only.shown ?? only.us}`}.`, accent: more ? "Confirm it with another method." : "See your table." };
     const lead = distinct.length === 1 ? `All your methods agree on US ${res.size}.` : `We recommend US ${res.size}.`;
     return { lead, accent: more ? "Finish now, or confirm with one more method." : "That's every method. See your table." };
   }

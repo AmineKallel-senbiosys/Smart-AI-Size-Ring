@@ -14,8 +14,11 @@ export type FlowReading = {
   color: FitColor;
   tooLarge?: boolean;
   enteredUs?: number;
+  /** the jeweler's size as the customer entered it ("US 11.5", "UK P½", "EU 66", "57.0 mm"): system and chip, to show it and to reopen it */
+  enteredSys?: "mm" | "us" | "uk" | "eu";
+  enteredPick?: string;
   /** which sizer the customer used for the "another sizing kit" method */
-  kitBrand?: "other" | "ultrahuman";
+  kitBrand?: "other" | "oura" | "ringconn" | "ultrahuman";
   belowChart?: boolean;
   /** a size of the other sizer that has no Velia size and is neither above nor below our range */
   noMatch?: boolean;
