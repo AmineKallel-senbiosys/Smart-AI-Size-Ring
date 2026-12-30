@@ -86,9 +86,14 @@ function measuredReading(id: MethodId, mm: number): FlowReading {
   return mm > KNOWN_MAX_MM ? { id, circMm: mm, us: null, color: "black", tooLarge: true } : readingFromCirc(id, mm);
 }
 /** The size as the jeweler's system wrote it ("US 8.5", "UK N½", "EU 54", "57.0 mm"): the messages quote this one. */
+/** EU (ISO 8653) size = inner circumference in mm: "EU 57", or "EU 57.5" between whole sizes. */
+function euText(mm: number): string {
+  const r = Math.round(mm * 10) / 10;
+  return `EU ${Number.isInteger(r) ? r : r.toFixed(1)}`;
+}
 function labelFor(id: string, reading: FlowReading): string | undefined {
   if (id !== "known" || !reading.enteredSys) return undefined;
-  if (reading.enteredSys === "mm") return reading.circMm != null ? `${reading.circMm.toFixed(1)} mm` : undefined;
+  if (reading.enteredSys === "mm") return reading.circMm != null ? euText(reading.circMm) : undefined;
   return reading.enteredPick ? `${SYSTEM_NAME[reading.enteredSys]} ${reading.enteredPick}` : undefined;
 }
 
@@ -110,7 +115,7 @@ function enteredText(id: string, reading: FlowReading | undefined): string | nul
   if (!reading) return null;
   if (id === "known") {
     if (reading.enteredSys && reading.enteredSys !== "mm" && reading.enteredPick) return reading.enteredSys === "us" ? reading.enteredPick : `${SYSTEM_NAME[reading.enteredSys]} ${reading.enteredPick}`;
-    return reading.circMm != null ? `${reading.circMm.toFixed(1)} mm` : null;
+    return reading.circMm != null ? euText(reading.circMm) : null;
   }
   if (id === "kit" && reading.enteredUs != null) return String(reading.enteredUs);
   return null;
@@ -651,7 +656,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     if (id === "known" && prior?.circMm != null) setKnownMm(Math.min(80, Math.max(40, +prior.circMm.toFixed(1))));
     if (id === "known") {
       // reopen on the system and the size the customer chose
-      setKnownSys(prior?.enteredSys ?? "mm");
+      setKnownSys(prior?.enteredSys && prior.enteredSys !== "eu" ? prior.enteredSys : "mm");
       setKnownPick(prior?.enteredPick ?? null);
     }
     if (id === "kit") {
@@ -1273,7 +1278,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
 
   if (screen === "known") {
     const sysSizes = knownSys === "mm" ? null : SYSTEM_SIZES[knownSys];
-    const pickedLabel = knownSys === "mm" ? `${knownMm.toFixed(1)} mm` : knownPick != null ? `${SYSTEM_NAME[knownSys]} ${knownPick}` : null;
+    const pickedLabel = knownSys === "mm" ? euText(knownMm) : knownPick != null ? `${SYSTEM_NAME[knownSys]} ${knownPick}` : null;
     body = (
       <div className="velia-page">
         <div className="velia-head">
@@ -1281,7 +1286,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           <p className="velia-desc">From a jeweler or another ring sizing kit</p>
         </div>
         <div className="seg velia-region" role="group" aria-label="Size system" style={{ width: "100%" }}>
-          {(["mm", "us", "uk", "eu"] as const).map((sys) => (
+          {(["mm", "us", "uk"] as const).map((sys) => (
             <button
               key={sys}
               type="button"
@@ -1320,7 +1325,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24 }}>
               <button type="button" aria-label="Smaller" className="pill light" style={{ width: 40, padding: 0 }} onClick={() => setKnownMm((v) => Math.max(40, +(v - 0.1).toFixed(1)))}>−</button>
               <div style={{ minWidth: 120, textAlign: "center" }}>
-                <p className="velia-desc" style={{ margin: 0 }}>Inner circumference, in mm</p>
+                <p className="velia-desc" style={{ margin: 0 }}>EU size, inner circumference in mm</p>
                 <p className="velia-h1" style={{ fontSize: 56, lineHeight: 1, marginTop: 8 }}>{knownMm.toFixed(1)}</p>
                 {(() => {
                   const r = knownReading(knownMm);
@@ -1674,10 +1679,10 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     const [mainMsg, ...subMsgs] = ruleRes.message.split("\n");
     const pickedNow = picked != null && tableRows.some((row) => row.id === picked) && sizeOf(picked) != null;
     const selSize = pickedNow ? finalSize : ruleRes.size;
-    // the methods disagree and no size is recommended yet: show the sizes that were measured ("8 or 10") instead of a dash, with one blue line under it
+    // the methods disagree and no size is recommended yet: keep the dash as the size, with one blue line under it
     const measuredSizes = [...new Set(tableRows.map((row) => sizeOf(row.id)).filter((v): v is number => v != null))].sort((a, b) => a - b);
     const disagree = selSize == null && measuredSizes.length >= 2;
-    const bigShown = disagree ? (measuredSizes.length > 2 ? `${measuredSizes.slice(0, -1).join(", ")} or ${measuredSizes[measuredSizes.length - 1]}` : measuredSizes.join(" or ")) : big;
+    const bigShown = disagree ? "–" : big;
     if (!pickedNow) big = ruleRes.size != null ? String(ruleRes.size) : "–";
     const sizes = new Set(tableRows.map((row) => sizeOf(row.id)).filter((v): v is number => v != null));
     const loose = verdictLoose || (fit == null && selColor === "red");
@@ -1808,7 +1813,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
                           ? reading.enteredPick
                           : `${SYSTEM_NAME[reading.enteredSys]} ${reading.enteredPick}`
                         : row.id === "known" && reading?.enteredSys === "mm" && reading.circMm != null
-                          ? `${reading.circMm.toFixed(1)} mm`
+                          ? euText(reading.circMm)
                           : sizeText(row.id, size).replace(/^US /, "")}
                   </span>
                   <button

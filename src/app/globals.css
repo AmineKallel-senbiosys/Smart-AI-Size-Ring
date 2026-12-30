@@ -1578,3 +1578,18 @@ html:has(.velia-pdp) main {
 .velia-step .vs-art.flat { align-items: center; }
 .velia-step .vs-art.flat img { width: 100%; height: auto; object-fit: contain; }
 .velia-steps .velia-step { background: #f2f2f2; }
+
+/* first estimates: a long note (e.g. "Not measured. To wear your Velia on this finger, retake the photo.") grows the card instead of spilling out of it */
+.oh-list .oh-row { height: auto; min-height: 104px; padding-bottom: 14px; grid-template-rows: 32px 18px auto; }
+.oh-list .oh-row.on { padding-bottom: 12px; }
+.oh-list .oh-row .oh-note { font-size: 13px; line-height: 17px; letter-spacing: -.2px; min-width: 0; overflow-wrap: anywhere; grid-column: 1 / -1; }
+@media (max-width: 480px) { .oh-list .oh-row .oh-note { font-size: 12px; line-height: 16px; } }
+
+/* Narrow window (phone or a small browser window), paper strip / sliders: the slider sits above the Continue button instead of under it, and the three step cards keep a normal height */
+@media (max-width: 820px) {
+  .velia-f-row:has(.velia-f-mid) { flex-direction: column; align-items: center; justify-content: flex-end; height: auto; gap: 10px; }
+  .velia-f-row:has(.velia-f-mid) .velia-f-mid { position: relative; left: auto; bottom: auto; transform: none; width: 100%; max-width: 340px; flex: none; }
+  .velia-f-row:has(.velia-f-mid) .velia-f-label { bottom: 46px; }
+  .velia-steps { flex: none; height: clamp(250px, 34vh, 320px); }
+}
+@media (max-width: 820px) { .velia-modal:has(.velia-steps) .velia-ruler { margin-top: 28px; } }

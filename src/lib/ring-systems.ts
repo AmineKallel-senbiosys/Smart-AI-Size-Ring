@@ -29,4 +29,4 @@ export const UK_SYSTEM_SIZES: SystemSize[] = (() => {
 export const EU_SYSTEM_SIZES: SystemSize[] = Array.from({ length: 27 }, (_, i) => ({ label: String(44 + i), mm: 44 + i }));
 
 export const SYSTEM_SIZES: Record<Exclude<RingSystem, "mm">, SystemSize[]> = { us: US_SYSTEM_SIZES, uk: UK_SYSTEM_SIZES, eu: EU_SYSTEM_SIZES };
-export const SYSTEM_NAME: Record<RingSystem, string> = { mm: "mm", us: "US", uk: "UK", eu: "EU" };
+export const SYSTEM_NAME: Record<RingSystem, string> = { mm: "EU", us: "US", uk: "UK", eu: "EU" };
