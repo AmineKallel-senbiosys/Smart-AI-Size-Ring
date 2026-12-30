@@ -402,11 +402,9 @@ export function sizeRows(session: OneHandSession): { hand: HandSide; rows: SizeR
     let note = "Should feel comfortable.";
     if (r?.size == null) {
       note =
-        r?.status === "above-range"
-          ? "US 12 is too small. We don't have your size."
-          : r?.status === "below-range"
-            ? "US 6 is too big. We don't have your size."
-            : r?.status === "not-measured"
+        r?.status === "above-range" || r?.status === "below-range"
+          ? "One more step needed to find your size."
+          : r?.status === "not-measured"
               ? "Not measured. To wear your Velia on this finger, retake the photo."
               : "Outside sizes 6 to 12.";
     } else if (r.also != null) {
