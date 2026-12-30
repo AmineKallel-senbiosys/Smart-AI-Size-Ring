@@ -113,14 +113,40 @@ export function OneHandPair({
   }, [hand, gender, resume]);
 
   const id = session?.id ?? reopenId;
+  // the measurement service forgets its sessions when it restarts: give the customer a new one right away (before a photo is taken) instead of failing later with "session expired"
+  const renewing = useRef(false);
+  const renew = () => {
+    if (renewing.current) return;
+    renewing.current = true;
+    createSession(hand, gender)
+      .then((created) => {
+        writeJson(modeKey(PAIR_SESSION_KEY, test), { id: created.id, hand, gender, ...(localRef.current ? { local: true } : {}) });
+        setError(null);
+        setSession(created);
+      })
+      .catch(() => {})
+      .finally(() => {
+        renewing.current = false;
+      });
+  };
   useEffect(() => {
     if (!id) return;
-    const timer = setInterval(() => {
+    const poll = () =>
       getSession(id)
         .then(applyStatus)
-        .catch(() => {});
-    }, 1500);
-    return () => clearInterval(timer);
+        .catch((e: Error) => {
+          if (/expired/i.test(e.message)) renew();
+        });
+    const timer = setInterval(poll, 1500);
+    // coming back to the page (phone unlocked, tab reopened): check at once
+    const visible = () => {
+      if (document.visibilityState === "visible") poll();
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
   }, [id, onComplete]);
 
   useEffect(() => onConnectedChange(connected), [connected, onConnectedChange]);

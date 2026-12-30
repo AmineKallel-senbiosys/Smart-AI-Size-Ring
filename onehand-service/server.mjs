@@ -14,6 +14,8 @@ const MIN_FINGERS=4;
 // The four photos, in order. Everything is kept in memory only, and forgotten after an hour.
 const SCANS=[{key:'left-palm',side:'left',surface:'palm'},{key:'left-back',side:'left',surface:'back'},{key:'right-palm',side:'right',surface:'palm'},{key:'right-back',side:'right',surface:'back'}];
 const sessions=new Map();
+/** read and drop the rest of an upload before answering early: if the reply is sent while the photo is still arriving, the connection is cut and the proxy in front shows a confusing 502 instead of our message */
+const drain=req=>new Promise(done=>{if(req.complete||req.readableEnded)return done();req.on('end',done);req.on('close',done);req.on('error',done);req.resume();});
 const dataDir=path.resolve(fileURLToPath(new URL('./data/',import.meta.url)));
 const csvCell=v=>{v=String(v??'');return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
 const overrideFile=path.join(dataDir,'sizing-override.json');
@@ -258,7 +260,7 @@ const server=http.createServer(async(req,res)=>{try{
  }
  const m=p.match(/^\/api\/session\/([a-f0-9-]+)(\/measure|\/activity|\/reset|\/validate|\/skip)?$/i);
  if(m){
-  const s=sessions.get(m[1]);if(!s)return reply(res,404,{error:'This session has expired. Please start again.'});s.touched=Date.now();
+  const s=sessions.get(m[1]);if(!s){await drain(req);return reply(res,404,{error:'This session has expired. Please start again.'});}s.touched=Date.now();
   if(!m[2]&&req.method==='GET')return reply(res,200,view(s));
   if(m[2]==='/activity'&&req.method==='PATCH'){const b=JSON.parse((await read(req,500)).toString('utf8'));s.activity={phase:String(b.phase||'').slice(0,20),at:Date.now()};return reply(res,200,view(s));}
   if(m[2]==='/reset'&&req.method==='POST'){s.widths={};s.photos={};s.saved=false;s.validated=false;s.skipped=false;s.error=null;return reply(res,200,view(s));}
@@ -283,8 +285,8 @@ const server=http.createServer(async(req,res)=>{try{
    s.validated=true;return reply(res,200,view(s));
   }
   if(m[2]==='/measure'&&req.method==='POST'){
-   const next=(s.scans||SCANS).find(x=>!s.widths[x.key]);if(!next)return reply(res,409,{error:'All four photos are already measured.'});
-   if(s.busy)return reply(res,409,{error:'A photo is already being measured. Please wait.'});
+   const next=(s.scans||SCANS).find(x=>!s.widths[x.key]);if(!next){await drain(req);return reply(res,409,{error:'All four photos are already measured.'});}
+   if(s.busy){await drain(req);return reply(res,409,{error:'A photo is already being measured. Please wait.'});}
    const raw=await read(req,24*1024*1024);let frames;
    if((req.headers['content-type']||'').includes('json')){try{frames=(JSON.parse(raw.toString('utf8')).frames||[]).slice(0,5).map(x=>Buffer.from(String(x),'base64'));}catch{return reply(res,400,{error:'The photos could not be read.'});}}else frames=[raw];
    if(!frames.length||frames.some(f=>f[0]!==255||f[1]!==216))return reply(res,415,{error:'Please capture or choose a JPEG photo.'});
