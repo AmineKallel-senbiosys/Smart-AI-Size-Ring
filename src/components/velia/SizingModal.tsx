@@ -1081,7 +1081,6 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         </Pill>
         {!test && (
           <div className="oh-continue-wrap">
-            <span className="oh-quick-check">One more quick check to confirm your size</span>
             <Pill disabled={!ohPicked} onClick={() => confirmSize()}>Continue</Pill>
           </div>
         )}

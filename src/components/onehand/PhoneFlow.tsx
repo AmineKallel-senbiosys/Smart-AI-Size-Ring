@@ -752,7 +752,6 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
               );
             })}
           </div>
-          {!test && onDone && <p className="oh-quick-check ohr-quick">One more quick check to confirm your size</p>}
           {test ? null : onDone ? (
             <button
               type="button"

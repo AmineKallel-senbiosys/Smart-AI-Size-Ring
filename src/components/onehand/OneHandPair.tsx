@@ -208,7 +208,7 @@ export function OneHandPair({
 
   if (connected) {
     return (
-      <div className="oh-center">
+      <div className="oh-center oh-connected">
         <h1 className="velia-h1 oh-title">Phone connected</h1>
         <p className="velia-desc oh-sub">{(phase && PHASE_TEXT[phase]) || "Follow the steps on your phone."}</p>
         {phase === "processing" && <div className="oh-spin" role="status" aria-label="Measuring" />}
