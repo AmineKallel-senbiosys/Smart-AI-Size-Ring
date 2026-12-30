@@ -905,6 +905,8 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     const row = view?.rows.find((item) => item.finger === chosen);
     if (!view || !row) return;
     if (sess) publishActivity(sess.id, `pc:${chosen}`).catch(() => {});
+    // "Change finger" and the same finger is picked again: nothing changes, so the other measurements are kept
+    const sameFinger = readings.length > 0 && cameraSize != null && cameraSize.finger === chosen && cameraSize.hand === view.hand;
     // A finger without a size can still continue: the methods table then starts with no camera size.
     if (row.size == null) {
       setAiSize(null);
@@ -937,12 +939,12 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     }
     setPicks([{ hand: view.hand, finger: chosen === "little" ? "pinky" : chosen }]);
     setIdx(0);
-    setReadings([]);
+    if (!sameFinger) setReadings([]);
     setPicked(null);
     setCameraMatched(false);
     setResult(null);
     setMsg(null);
-    setScreen("hub");
+    setScreen(sameFinger ? "result" : "hub");
   };
 
   let body: ReactNode = null;
