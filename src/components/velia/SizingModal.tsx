@@ -1348,12 +1348,10 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     body = (
       <div className="velia-page">
         <div className="velia-head">
-          <h1 className="velia-h1">Use a ring you wear on your {fingerLabel}</h1>
-          <p className="velia-desc">
-            Lay it on the screen and resize the circle to its inner edge.{" "}
+          <h1 className="velia-h1">Fit the circle to your ring</h1>
+          <p className="velia-desc">Lay it flat on the screen and resize the circle to its inner edge.</p>
+          <div className="velia-links-row">
             <button type="button" className="velia-link" onClick={() => setReopenGuide("ring")}>How does this work?</button>
-          </p>
-          <p className="velia-desc">
             <button
               type="button"
               className="velia-link"
@@ -1364,7 +1362,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
             >
               Recalibrate screen
             </button>
-          </p>
+          </div>
         </div>
         <div className="velia-ring-zone" aria-label="Ring outline">
           {/* eslint-disable-next-line @next/next/no-img-element */}

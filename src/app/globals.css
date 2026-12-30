@@ -1567,3 +1567,7 @@ html:has(.velia-pdp) main {
 
 /* "Phone connected": the title and its line sit in the middle of the popup (Figma 03), not at the top */
 .oh-center.oh-connected { justify-content: center; padding-top: 0; padding-bottom: 0; }
+
+/* ring screen: "How does this work?" and "Recalibrate screen" on one row, 8 px under the description */
+.velia-links-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-top: 8px; }
+.velia-links-row .velia-link { padding: 0; }
