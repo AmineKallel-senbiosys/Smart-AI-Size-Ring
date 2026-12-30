@@ -1,6 +1,5 @@
 "use client";
 
-import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fingerPhrase, nextFingerAdvice } from "@/components/explore/FingerPlanStep";
 import { decideReadings, readingFromCirc, type FlowReading, type MethodId } from "@/components/explore/sizing-decision";
@@ -13,7 +12,7 @@ import { SIZING_STATE_KEY, clearSizingResume, modeKey, readJson, writeJson } fro
 import { isMobileViewport, useIsMobile } from "@/lib/onehand/device";
 import { GenderStep } from "@/components/onehand/GenderStep";
 import { OneHandPair } from "@/components/onehand/OneHandPair";
-import { hubHeadline, ruleMessage } from "@/lib/onehand/result-rules";
+import { COMFORT_LINE, hubHeadline, ruleMessage } from "@/lib/onehand/result-rules";
 import { OneHandSizes } from "@/components/onehand/OneHandSizes";
 import { createLink, getLink, linkUrl, putLink, type LinkMethod } from "@/lib/onehand/link";
 import { doneFinger, getSession, publishActivity, publishRetake, sizeRows, type FingerKey, type Gender, type HandSide, type OneHandSession } from "@/lib/onehand/engine";
@@ -353,15 +352,14 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
   const [retakeOpen, setRetakeOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   // info bubble of the result table: shown on hover, or kept open after a click until the next click elsewhere
-  const [tipHover, setTipHover] = useState(false);
-  const [tipPin, setTipPin] = useState(false);
-  const [tipPop, setTipPop] = useState(false);
+  // the (i) next to the size: the comfort line ("Velia is designed to be worn comfortably...") is read there, not under the message
+  const [cmfOpen, setCmfOpen] = useState(false);
   useEffect(() => {
-    if (!tipPin) return;
-    const close = () => setTipPin(false);
+    if (!cmfOpen) return;
+    const close = () => setCmfOpen(false);
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
-  }, [tipPin]);
+  }, [cmfOpen]);
   const [retakeNote, setRetakeNote] = useState<string | null>(null);
   const [comfortFingers, setComfortFingers] = useState<string[]>([]);
   const [pickCard, setPickCard] = useState<MethodId>("known");
@@ -1621,10 +1619,32 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         <div className={`velia-result vt-result ${loose ? "" : "fg"}`} data-rows={Math.min(5, tableRows.filter((row) => sizeOf(row.id) !== undefined).length)}>
           <div className="velia-res">
             <p className="cap">Your Velia size</p>
-            <p className={`big ${bigShown.length > 3 ? "two" : ""}`}>{bigShown}</p>
+            <div className="vt-bigrow">
+              <p className={`big ${bigShown.length > 3 ? "two" : ""}`}>{bigShown}</p>
+              {subMsgs.includes(COMFORT_LINE) && (
+                <>
+                  <button
+                    type="button"
+                    className="vt-cmf-i"
+                    aria-label="About the fit"
+                    aria-expanded={cmfOpen}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onMouseEnter={() => !mobile && setCmfOpen(true)}
+                    onMouseLeave={() => !mobile && setCmfOpen(false)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setCmfOpen((on) => !on);
+                    }}
+                  >
+                    i
+                  </button>
+                  {cmfOpen && <span className="vt-cmf-tip" role="tooltip">{COMFORT_LINE}</span>}
+                </>
+              )}
+            </div>
             <p className={`vt-note vt-rule ${ruleRes.tone === "ok" || disagree ? "sure" : "risk"}`} data-rule={ruleRes.rule} role="status">
               {mainMsg}
-              {subMsgs.map((line) => <span key={line} className="vt-sub">{line}</span>)}
+              {subMsgs.filter((line) => line !== COMFORT_LINE).map((line) => <span key={line} className="vt-sub">{line}</span>)}
               {camSel && cam?.two && (
                 <button type="button" className="vt-info" aria-label="How to be accurate" onClick={() => setInfoOpen(true)}>
                   i
@@ -1643,98 +1663,57 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           </div>
         <div className="vt vt-compact">
           <div className="vt3" aria-label="Methods">
-            {!disagree && (
-            <div className="vt3-head">
-              <span className="vt3-hm">
-                Method used
-                <button
-                  type="button"
-                  className="vt3-i"
-                  aria-label="About the sizing methods"
-                  aria-expanded={mobile ? tipPop : tipHover || tipPin}
-                  onMouseEnter={() => !mobile && setTipHover(true)}
-                  onMouseLeave={() => setTipHover(false)}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    if (mobile) setTipPop(true);
-                    else setTipPin((on) => !on);
-                  }}
-                >
-                  i
-                </button>
-                {!mobile && (tipHover || tipPin) && (
-                  <span className="vt3-panel" role="tooltip">
-                    <span>We offer five sizing methods across two categories:</span>
-                    <span><b>Precise methods:</b> Jeweler&apos;s size and ring sizing kit.</span>
-                    <span><b>Digital estimates:</b> Camera, paper strip, and a ring you own.</span>
-                    <span><b>Our smart sizing engine combines your results to recommend your ideal Velia size.</b></span>
-                  </span>
-                )}
-              </span>
-              <span>Size measured</span>
-              <span>Velia recommended size</span>
-            </div>
-            )}
             {tableRows.filter((row) => sizeOf(row.id) !== undefined).map((row) => {
               const size = sizeOf(row.id);
               const isCam = row.id === "camera" || row.id === "cameraLo";
               const reading = readings.find((item) => item.id === row.id);
-                            // the table only shows what each method gave: the size comes from the rules, nothing is selected here
+              const precise = row.id === "known" || row.id === "kit";
+              // the list only shows what each method gave: the size comes from the rules, nothing is selected here
               return (
-                <div key={row.id} className={`vt3-row ${isCam ? "cam" : ""} ${size == null ? "none" : ""}`}>
+                <div key={row.id} className={`vt3-row ${size == null ? "none" : ""}`}>
                   <span className="vt3-method">
                     <b>{row.title}</b>
                   </span>
-                  <span className="vt3-meas">
-                    {size == null ? (
-                      <span className="vt3-val dim">{reading?.noMatch ? "Not in our sizes" : reading?.tooLarge ? "Bigger than our sizes" : reading?.belowChart ? "Smaller than our sizes" : "No size"}</span>
-                    ) : (
-                      <span className="vt3-val">{reading?.circMm != null && (row.id === "known" || row.id === "ring" || row.id === "strip")
-                        ? `${(row.id === "ring" ? reading.circMm / Math.PI : reading.circMm).toFixed(1)} mm`
-                        : sizeText(row.id, size)}</span>
-                    )}
-                    {isCam && cam?.two ? null : isCam ? (
-                      <span className="vt3-acts">
-                        <button
-                          type="button"
-                          className="vt3-act"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            setRetakeNote(null);
-                            setRetakeOpen(true);
-                          }}
-                          aria-label="Retake the photo of your finger"
-                        >
-                          Retake
-                        </button>
-                        <button
-                          type="button"
-                          className="vt3-act"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            if (ohSession) setScreen("sizes");
-                          }}
-                          aria-label="Change finger"
-                        >
-                          Change finger
-                        </button>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="vt3-act"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          openMethod(row.id as MethodId, "result");
-                        }}
-                        aria-label={`Edit ${row.title}`}
-                      >
-                        Edit
-                      </button>
-                    )}
+                  <span className="vt3-val">
+                    {size == null
+                      ? reading?.noMatch ? "Not in our sizes" : reading?.tooLarge ? "Bigger than our sizes" : reading?.belowChart ? "Smaller than our sizes" : "No size"
+                      : sizeText(row.id, size).replace(/^US /, "")}
                   </span>
-                  <span className="vt3-our">{size != null ? `US ${size}` : "–"}</span>
+                  <span className={`vt3-chip ${precise ? "precise" : ""}`}>{precise ? "Precise method" : "Digital estimate"}</span>
+                  {isCam && cam?.two ? (
+                    <span className="vt3-ic-gap" />
+                  ) : isCam ? (
+                    <button
+                      type="button"
+                      className="vt3-ic"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setRetakeNote(null);
+                        setRetakeOpen(true);
+                      }}
+                      aria-label="Retake the photo of your finger"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <path d="M13.5 8a5.5 5.5 0 1 1-1.8-4.1" />
+                        <path d="M13.5 2.5v3h-3" />
+                      </svg>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="vt3-ic"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openMethod(row.id as MethodId, "result");
+                      }}
+                      aria-label={`Edit ${row.title}`}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <path d="M2.5 13.5l.7-3L10.8 3a1.4 1.4 0 0 1 2 2L5.2 12.7z" />
+                        <path d="M9.6 4.2l2.2 2.2" />
+                      </svg>
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -1990,21 +1969,6 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           </div>
         </div>
       )}
-      {tipPop && mobile && typeof document !== "undefined" &&
-        createPortal(
-          <div className="vt3-pop-scrim" role="presentation" onClick={() => setTipPop(false)}>
-            <div className="vt3-pop" role="dialog" aria-modal="true" aria-label="About the sizing methods" onClick={(e) => e.stopPropagation()}>
-              <button type="button" className="vt3-pop-x" aria-label="Close" onClick={() => setTipPop(false)}>
-                ×
-              </button>
-              <p>We offer five sizing methods across two categories:</p>
-              <p><b>Precise methods:</b> Jeweler&apos;s size and ring sizing kit.</p>
-              <p><b>Digital estimates:</b> Camera, paper strip, and a ring you own.</p>
-              <p><b>Our smart sizing engine combines your results to recommend your ideal Velia size.</b></p>
-            </div>
-          </div>,
-          document.body,
-        )}
       {retakeNote && !retakeOpen && (
         <div className="velia-toast" role="status">
           {retakeNote}
