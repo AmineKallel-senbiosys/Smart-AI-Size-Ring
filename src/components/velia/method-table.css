@@ -377,7 +377,7 @@
 .vt3 .vt3-method b { font-size: 14px; line-height: 18px; font-weight: 500; }
 .vt3 .vt3-val { font-size: 15px; line-height: 20px; font-weight: 500; text-align: right; white-space: nowrap; }
 .vt3 .vt3-val.dim, .vt3 .vt3-row.none .vt3-val { font-size: 12px; line-height: 16px; color: #808080; font-weight: 400; white-space: normal; text-align: right; }
-.vt3-chip { font-size: 12px; line-height: 16px; color: #808080; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.vt3-chip { font: inherit; font-size: 12px; line-height: 16px; color: #808080; background: transparent; border: 0; padding: 4px 10px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
 .vt3-chip.precise { background: #e8f0ff; color: #005cff; }
 .vt3-ic { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: #000; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .vt3-ic:hover { background: #000; color: #fff; }
@@ -387,3 +387,11 @@
   .vt3 .vt3-method b { font-size: 13px; }
   .vt3-chip { font-size: 11px; padding: 3px 8px; }
 }
+
+/* chip tooltip (Figma 18): portal, fixed above the chip, tail pointing at it */
+.vt3-mtip { position: fixed; z-index: 2147483000; box-sizing: border-box; padding: 12px 16px; border-radius: 16px; background: #fff; color: #808080; text-align: left; font-size: 12px; line-height: 17px; box-shadow: 0 4px 20px rgba(0,0,0,.2); display: flex; flex-direction: column; gap: 8px; }
+.vt3-mtip p { margin: 0; display: flex; flex-direction: column; }
+.vt3-mtip b { color: #000; font-weight: 500; }
+.vt3-mtip .vt3-mtip-note { color: #005cff; }
+.vt3-mtip-tail { position: absolute; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: #fff; transform: rotate(45deg); border-radius: 2px; }
+.vt3-mtip.below .vt3-mtip-tail { bottom: auto; top: -5px; }

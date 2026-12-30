@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { fingerPhrase, nextFingerAdvice } from "@/components/explore/FingerPlanStep";
 import { decideReadings, readingFromCirc, type FlowReading, type MethodId } from "@/components/explore/sizing-decision";
 import { Pill, VeliaModalShell } from "@/components/velia/VeliaModalShell";
@@ -360,6 +361,32 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, [cmfOpen]);
+  // chip tooltip ("Precise methods / Digital estimates"): drawn in a portal above everything, so the list can never clip it
+  const [mtip, setMtip] = useState<{ cx: number; top: number; bottom: number; pinned: boolean } | null>(null);
+  useEffect(() => {
+    if (!mtip) return;
+    const close = () => setMtip(null);
+    const onDown = (event: PointerEvent) => {
+      if (!(event.target as HTMLElement | null)?.closest?.(".vt3-chip, .vt3-mtip")) close();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [mtip]);
+  const showMtip = (el: HTMLElement, pinned: boolean) => {
+    const r = el.getBoundingClientRect();
+    setMtip({ cx: r.left + r.width / 2, top: r.top, bottom: r.bottom, pinned });
+  };
   const [retakeNote, setRetakeNote] = useState<string | null>(null);
   const [comfortFingers, setComfortFingers] = useState<string[]>([]);
   const [pickCard, setPickCard] = useState<MethodId>("known");
@@ -1679,7 +1706,25 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
                       ? reading?.noMatch ? "Not in our sizes" : reading?.tooLarge ? "Bigger than our sizes" : reading?.belowChart ? "Smaller than our sizes" : "No size"
                       : sizeText(row.id, size).replace(/^US /, "")}
                   </span>
-                  <span className={`vt3-chip ${precise ? "precise" : ""}`}>{precise ? "Precise method" : "Digital estimate"}</span>
+                  <button
+                    type="button"
+                    className={`vt3-chip ${precise ? "precise" : ""}`}
+                    aria-haspopup="dialog"
+                    aria-expanded={mtip != null}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === "mouse" && !mtip?.pinned) showMtip(event.currentTarget, false);
+                    }}
+                    onPointerLeave={(event) => {
+                      if (event.pointerType === "mouse") setMtip((cur) => (cur && !cur.pinned ? null : cur));
+                    }}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      if (mtip?.pinned) setMtip(null);
+                      else showMtip(event.currentTarget, true);
+                    }}
+                  >
+                    {precise ? "Precise method" : "Digital estimate"}
+                  </button>
                   {isCam && cam?.two ? (
                     <span className="vt3-ic-gap" />
                   ) : isCam ? (
@@ -1925,6 +1970,27 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           </div>
         </div>
       )}
+      {mtip && typeof document !== "undefined" &&
+        createPortal(
+          (() => {
+            const W = Math.min(300, window.innerWidth - 24);
+            const left = Math.max(12, Math.min(mtip.cx - W / 2, window.innerWidth - W - 12));
+            const above = mtip.top > 210;
+            const style: React.CSSProperties = above
+              ? { left, width: W, bottom: window.innerHeight - mtip.top + 10 }
+              : { left, width: W, top: mtip.bottom + 10 };
+            const tail = Math.max(18, Math.min(mtip.cx - left, W - 18));
+            return (
+              <div className={`vt3-mtip ${above ? "" : "below"}`} role="tooltip" style={style}>
+                <p><b>Precise methods</b><span>Jeweler size, a ring sizing kit.</span></p>
+                <p><b>Digital estimates</b><span>Camera, paper strip, a ring I own.</span></p>
+                <p className="vt3-mtip-note">We recommend the size most methods agree on. Precise methods count more.</p>
+                <i className="vt3-mtip-tail" style={{ left: tail }} />
+              </div>
+            );
+          })(),
+          document.body,
+        )}
       {infoOpen && (
         <div className="velia-retake" role="dialog" aria-modal="true" aria-label="How to be accurate" onClick={() => setInfoOpen(false)}>
           <div className="velia-retake-card velia-info" onClick={(event) => event.stopPropagation()}>
