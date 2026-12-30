@@ -112,12 +112,33 @@ export async function fetchJSON<T>(
 }
 
 /** "auto": no hand chosen, the photo tells which hand it is. */
+/** the sessions this page opened: they are ended together when the customer closes the sizing window */
+const openedSessions = new Set<string>();
+
 export const createSession = (hand: HandSide | "auto", gender: Gender) =>
   fetchJSON<OneHandSession>(
     "/api/session",
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "onehand", hand, gender }) },
     { timeoutMs: 15000 },
-  );
+  ).then((created) => {
+    openedSessions.add(created.id);
+    return created;
+  });
+
+/** End a session on the service: a phone that is still connected to it sees "session expired". */
+export const endSession = (id: string) => {
+  openedSessions.delete(id);
+  try {
+    fetch(`/api/session/${id}`, { method: "DELETE", keepalive: true }).catch(() => {});
+  } catch {
+    /* nothing to do */
+  }
+};
+
+/** The computer closed the sizing window: end every session it opened (plus the ones given). */
+export const endAllSessions = (extra: (string | null | undefined)[] = []) => {
+  for (const id of new Set([...openedSessions, ...extra.filter((id): id is string => !!id)])) endSession(id);
+};
 
 export const getSession = (id: string) => fetchJSON<OneHandSession>(`/api/session/${id}`, {}, { timeoutMs: 15000 });
 

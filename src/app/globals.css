@@ -1570,3 +1570,11 @@ html:has(.velia-pdp) main {
 /* ring screen: "How does this work?" and "Recalibrate screen" on one row, 8 px under the description */
 .velia-links-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-top: 8px; }
 .velia-links-row .velia-link { padding: 0; }
+
+/* paper strip steps: a picture between the step label and the text */
+.velia-step .vs-art { position: absolute; left: 12px; right: 12px; top: 38px; bottom: 76px; display: flex; justify-content: center; overflow: hidden; pointer-events: none; }
+.velia-step .vs-art img { display: block; max-width: 100%; max-height: 100%; width: auto; height: 100%; object-fit: contain; object-position: 50% 0; }
+.velia-step .vs-art.hand img { -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
+.velia-step .vs-art.flat { align-items: center; }
+.velia-step .vs-art.flat img { width: 100%; height: auto; object-fit: contain; }
+.velia-steps .velia-step { background: #f2f2f2; }

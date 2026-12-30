@@ -9,14 +9,14 @@ import { CalibrationGuide, StripHowTo, type CalGuideKind } from "@/components/ve
 import "@/components/velia/calibration-guide.css";
 import "@/components/velia/method-table.css";
 import "@/components/velia/mobile-modal.css";
-import { SIZING_STATE_KEY, clearSizingResume, modeKey, readJson, writeJson } from "@/lib/onehand/resume";
+import { PAIR_SESSION_KEY, SIZING_STATE_KEY, clearSizingResume, modeKey, readJson, writeJson } from "@/lib/onehand/resume";
 import { isMobileViewport, useIsMobile } from "@/lib/onehand/device";
 import { GenderStep } from "@/components/onehand/GenderStep";
 import { OneHandPair } from "@/components/onehand/OneHandPair";
 import { COMFORT_LINE, hubHeadline, ruleMessage } from "@/lib/onehand/result-rules";
 import { OneHandSizes } from "@/components/onehand/OneHandSizes";
 import { createLink, getLink, linkUrl, putLink, type LinkMethod } from "@/lib/onehand/link";
-import { doneFinger, getSession, publishActivity, publishRetake, sizeRows, type FingerKey, type Gender, type HandSide, type OneHandSession } from "@/lib/onehand/engine";
+import { doneFinger, endAllSessions, getSession, publishActivity, publishRetake, sizeRows, type FingerKey, type Gender, type HandSide, type OneHandSession } from "@/lib/onehand/engine";
 import {
   CARD_HEIGHT_MM,
   CARD_WIDTH_MM,
@@ -1526,15 +1526,24 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         <div className="velia-steps">
           <div className="velia-step">
             <span>Step 1</span>
-            <p>Wrap a thin paper strip around your {fingerLabel}: comfortable, not tight.</p>
+            <div className="vs-art hand">
+              <img src={`/velia/strip/step1-${current?.hand ?? "left"}-${current?.finger === "pinky" ? "little" : current?.finger ?? "ring"}.png`} alt="A paper strip wrapped around the finger, the end overlapping" draggable={false} />
+            </div>
+            <p>Wrap a strip around your {fingerLabel}.</p>
           </div>
           <div className="velia-step">
             <span>Step 2</span>
-            <p>Mark where it overlaps.</p>
+            <div className="vs-art hand">
+              <img src={`/velia/strip/step2-${current?.hand ?? "left"}-${current?.finger === "pinky" ? "little" : current?.finger ?? "ring"}.png`} alt="A pen drawing one line across both layers of the strip" draggable={false} />
+            </div>
+            <p>Draw one line across both ends.</p>
           </div>
           <div className="velia-step">
             <span>Step 3</span>
-            <p>Lay it on the ruler from 0 and move the blue line to your mark.</p>
+            <div className="vs-art flat">
+              <img src="/velia/strip/step3.png" alt="The strip laid on the ruler, the first line on 0 and the blue line on the second" draggable={false} />
+            </div>
+            <p>First line on 0, blue line on the second.</p>
           </div>
         </div>
         <StripRuler
@@ -1893,7 +1902,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           {selSize != null && (
             <Pill
               onClick={() => {
-                onComplete({ kind: "size", us: selSize as AvailableUsSize, camera: cameraSize });
+                finishModal({ kind: "size", us: selSize as AvailableUsSize, camera: cameraSize });
               }}
             >
               Done
@@ -2002,10 +2011,20 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     footer = (
       <div className="velia-f-row">
         <Pill tone="light" back onClick={goBack}>Back</Pill>
-        <Pill onClick={() => onComplete({ kind: "kit", camera: cameraSize })}>Get the sizing kit · $20</Pill>
+        <Pill onClick={() => finishModal({ kind: "kit", camera: cameraSize })}>Get the sizing kit · $20</Pill>
       </div>
     );
   }
+
+  // closing the window (X or Done) ends the measurement sessions: a phone still connected sees "session expired"
+  const closeModal = () => {
+    endAllSessions([ohSession?.id, readJson<{ id?: string }>(modeKey(PAIR_SESSION_KEY, test))?.id]);
+    onClose();
+  };
+  const finishModal: typeof onComplete = (value) => {
+    endAllSessions([ohSession?.id, readJson<{ id?: string }>(modeKey(PAIR_SESSION_KEY, test))?.id]);
+    onComplete(value);
+  };
 
   // Retake: the QR step opens inside this same popup (same size), not in a second one on top
   const retaking = retakeOpen && !!gender && !!ohSession;
@@ -2030,7 +2049,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
       <VeliaModalShell
         title={title}
         step={retaking ? 1 : stepFor(screen, paired)}
-        onClose={retaking ? () => setRetakeOpen(false) : onClose}
+        onClose={retaking ? () => setRetakeOpen(false) : closeModal}
         onBack={retaking ? (mobile ? () => setRetakeOpen(false) : undefined) : screen === "gender" || link ? undefined : goPrev}
         footer={footer}
       >

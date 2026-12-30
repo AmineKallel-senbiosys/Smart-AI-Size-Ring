@@ -230,6 +230,29 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
     };
   }, [sessionId]);
 
+  /* the computer closed its window, or the 20 minutes are over: the session is gone, tell the customer */
+  useEffect(() => {
+    if (!sessionId || phase === "loading" || phase === "missing") return;
+    let alive = true;
+    const check = () =>
+      getSession(sessionId).catch((e: Error) => {
+        if (alive && /expired/i.test(e.message)) {
+          setError(null);
+          setPhase("missing");
+        }
+      });
+    const timer = setInterval(check, 3000);
+    const visible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [sessionId, phase === "loading" || phase === "missing"]);
+
   /* tell the desktop what this phone is doing ("Phone connected") */
   useEffect(() => {
     if (!sessionId) return;
@@ -601,8 +624,8 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
   if (phase === "missing") {
     return (
       <div className="oh-phone oh-phone-center">
-        <h1 className="oh-p-title">This link has expired</h1>
-        <p className="oh-p-sub">{error ?? "Scan the QR code on your computer again to start a new measurement."}</p>
+        <h1 className="oh-p-title">Session expired</h1>
+        <p className="oh-p-sub">This session has expired. Scan the QR code on your computer again to start a new measurement.</p>
       </div>
     );
   }

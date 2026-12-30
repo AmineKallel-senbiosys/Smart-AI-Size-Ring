@@ -56,6 +56,8 @@ export function OneHandPair({
   const [session, setSession] = useState<OneHandSession | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
+  // the session ran out (20 minutes, or the service restarted): a new QR code is shown with this note
+  const [expiredNote, setExpiredNote] = useState(false);
   const [phase, setPhase] = useState<string | null>(null);
   const mobile = useIsMobile();
   // on a phone the customer can measure right here, without scanning a QR code
@@ -69,7 +71,10 @@ export function OneHandPair({
   /** what the session says right now (also used once when a saved session is picked up again) */
   const applyStatus = (next: OneHandSession) => {
     const live = !!next.activity && Date.now() - next.activity.at < ACTIVE_MS;
-    if (live || next.processing || next.complete) setConnected(true);
+    if (live || next.processing || next.complete) {
+      setConnected(true);
+      setExpiredNote(false);
+    }
     setPhase(next.processing ? "processing" : live ? next.activity!.phase : null);
     if (next.error) setError(next.error);
     if (next.complete && !doneRef.current && !localRef.current) {
@@ -117,11 +122,18 @@ export function OneHandPair({
   const renewing = useRef(false);
   const renew = () => {
     if (renewing.current) return;
+    // this device is measuring itself: the phone steps show "Session expired" on their own
+    if (localRef.current || phoneOpen) return;
     renewing.current = true;
     createSession(hand, gender)
       .then((created) => {
         writeJson(modeKey(PAIR_SESSION_KEY, test), { id: created.id, hand, gender, ...(localRef.current ? { local: true } : {}) });
         setError(null);
+        // back to the QR code: the phone that was connected to the old session is not connected any more
+        setConnected(false);
+        setPhase(null);
+        doneRef.current = false;
+        setExpiredNote(true);
         setSession(created);
       })
       .catch(() => {})
@@ -131,11 +143,15 @@ export function OneHandPair({
   };
   useEffect(() => {
     if (!id) return;
+    let stopped = false;
     const poll = () =>
       getSession(id)
-        .then(applyStatus)
+        .then((next) => {
+          if (!stopped) applyStatus(next);
+        })
         .catch((e: Error) => {
-          if (/expired/i.test(e.message)) renew();
+          // not after the window was closed: that is why the session is gone
+          if (!stopped && /expired/i.test(e.message)) renew();
         });
     const timer = setInterval(poll, 1500);
     // coming back to the page (phone unlocked, tab reopened): check at once
@@ -144,6 +160,7 @@ export function OneHandPair({
     };
     document.addEventListener("visibilitychange", visible);
     return () => {
+      stopped = true;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", visible);
     };
@@ -265,6 +282,7 @@ export function OneHandPair({
         <br />
         Scan the QR and follow the steps, it takes less than 2 minutes.
       </p>
+      {expiredNote && <div className="msg amber oh-msg">Your session expired. Scan the new QR code to start again.</div>}
       {url ? <QrCode value={url} /> : <div className="oh-qr oh-qr-wait" aria-busy="true" />}
       {local && (
         <div className="msg amber oh-msg">

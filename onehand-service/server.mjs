@@ -205,7 +205,10 @@ async function validatedRows(){
   rows.push({hand:h,finger:f,g:r.gender,src:'new',pid:r.id.slice(0,8),kit_size:u.size==='none'?'NO FIT':String(u.size),kit_fit:u.size==='none'?'no-fit':u.fit,pw:w(h+'-palm'),bw:w(h+'-back')});}
  return rows;
 }
-setInterval(()=>{const cutoff=Date.now()-3600000;for(const [id,s] of sessions)if(s.touched<cutoff)sessions.delete(id);},60000).unref();
+// A measurement session lives 20 minutes from the moment it is opened (the computer keeps asking for it, so inactivity never ends it).
+const SESSION_TTL=20*60*1000;
+const sessionExpired=s=>Date.now()-(s.created??s.touched)>SESSION_TTL;
+setInterval(()=>{for(const [id,s] of sessions)if(sessionExpired(s))sessions.delete(id);},30000).unref();
 function view(s){
  const scans=s.scans||SCANS,completed=scans.filter(x=>s.widths[x.key]).map(x=>x.key),next=scans.find(x=>!s.widths[x.key])||null;
  let sizes=null;
@@ -232,7 +235,7 @@ const server=http.createServer(async(req,res)=>{try{
   const data=await measure(image,'inspect'),safe={};for(const key of ['hand','card','spread','flat','framed','pixelScale','cardQuad','handSide','handLowContrast','cardLowContrast','handBgDelta','cardBgDelta','light','lightLevel','ringFingers','ringMax','ringScores'])if(data[key]!==undefined)safe[key]=data[key];return reply(res,200,safe);}
  if(p==='/api/public-url'&&req.method==='GET')return reply(res,200,{url:await publicUrl()});
  if(p==='/api/session'&&req.method==='POST'){let b={};try{b=JSON.parse((await read(req,2000)).toString('utf8')||'{}');}catch{}
-  if(b.mode==='onehand'){if(b.hand!=='left'&&b.hand!=='right'&&b.hand!=='auto')return reply(res,400,{error:'Please choose the left or the right hand.'});if(b.gender!=='male'&&b.gender!=='female')return reply(res,400,{error:'Please choose male or female.'});const s={id:randomUUID(),mode:'onehand',hand:b.hand,scans:[{key:b.hand+'-back',side:b.hand,surface:'back'}],name:'',gender:b.gender,widths:{},photos:{},validated:false,busy:false,error:null,activity:null,touched:Date.now()};sessions.set(s.id,s);return reply(res,201,view(s));}const name=String(b.name||'').replace(/\s+/g,' ').trim().slice(0,80),gender=b.gender;if(name.length<2)return reply(res,400,{error:'Please enter your name.'});if(gender!=='male'&&gender!=='female')return reply(res,400,{error:'Please choose male or female.'});const s={id:randomUUID(),name,gender,widths:{},photos:{},validated:false,busy:false,error:null,activity:null,touched:Date.now()};sessions.set(s.id,s);return reply(res,201,view(s));}
+  if(b.mode==='onehand'){if(b.hand!=='left'&&b.hand!=='right'&&b.hand!=='auto')return reply(res,400,{error:'Please choose the left or the right hand.'});if(b.gender!=='male'&&b.gender!=='female')return reply(res,400,{error:'Please choose male or female.'});const s={id:randomUUID(),mode:'onehand',hand:b.hand,scans:[{key:b.hand+'-back',side:b.hand,surface:'back'}],name:'',gender:b.gender,widths:{},photos:{},validated:false,busy:false,error:null,activity:null,touched:Date.now(),created:Date.now()};sessions.set(s.id,s);return reply(res,201,view(s));}const name=String(b.name||'').replace(/\s+/g,' ').trim().slice(0,80),gender=b.gender;if(name.length<2)return reply(res,400,{error:'Please enter your name.'});if(gender!=='male'&&gender!=='female')return reply(res,400,{error:'Please choose male or female.'});const s={id:randomUUID(),name,gender,widths:{},photos:{},validated:false,busy:false,error:null,activity:null,touched:Date.now(),created:Date.now()};sessions.set(s.id,s);return reply(res,201,view(s));}
 
  // ---- short links: the phone hands a ring / paper-strip measurement over to a computer (same flow, result comes back here)
  if(p==='/api/link'&&req.method==='POST'){
@@ -260,7 +263,10 @@ const server=http.createServer(async(req,res)=>{try{
  }
  const m=p.match(/^\/api\/session\/([a-f0-9-]+)(\/measure|\/activity|\/reset|\/validate|\/skip)?$/i);
  if(m){
-  const s=sessions.get(m[1]);if(!s){await drain(req);return reply(res,404,{error:'This session has expired. Please start again.'});}s.touched=Date.now();
+  // the computer closed its window: end the session at once, the phone then sees it as expired
+  if(!m[2]&&req.method==='DELETE'){sessions.delete(m[1]);return reply(res,200,{ok:true});}
+  let s=sessions.get(m[1]);if(s&&sessionExpired(s)){sessions.delete(m[1]);s=undefined;}
+  if(!s){await drain(req);return reply(res,404,{error:'This session has expired. Please start again.'});}s.touched=Date.now();
   if(!m[2]&&req.method==='GET')return reply(res,200,view(s));
   if(m[2]==='/activity'&&req.method==='PATCH'){const b=JSON.parse((await read(req,500)).toString('utf8'));s.activity={phase:String(b.phase||'').slice(0,20),at:Date.now()};return reply(res,200,view(s));}
   if(m[2]==='/reset'&&req.method==='POST'){s.widths={};s.photos={};s.saved=false;s.validated=false;s.skipped=false;s.error=null;return reply(res,200,view(s));}
