@@ -395,3 +395,25 @@
 .vt3-mtip .vt3-mtip-note { color: #005cff; }
 .vt3-mtip-tail { position: absolute; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: #fff; transform: rotate(45deg); border-radius: 2px; }
 .vt3-mtip.below .vt3-mtip-tail { bottom: auto; top: -5px; }
+
+/* Figma: name on the left, size and chip left-aligned in their own columns, action on the right */
+.vt3 .vt3-row { grid-template-columns: minmax(0, 1fr) 64px 136px 32px; }
+.vt3 .vt3-val { text-align: left; }
+.vt3 .vt3-val.dim, .vt3 .vt3-row.none .vt3-val { text-align: left; }
+.vt3-chip { justify-self: start; background: #e8e8e8; }
+.vt3-chip.precise { background: #fff; border: 1px solid #005cff; padding: 3px 9px; }
+@media (max-width: 480px) {
+  .vt3 .vt3-row { grid-template-columns: minmax(0, 1fr) 34px 120px 32px; }
+}
+.vt3 .vt3-row.none { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) 136px 32px; }
+@media (max-width: 480px) { .vt3 .vt3-row.none { grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr) 120px 32px; } }
+
+/* Figma 5021-2847: size starts a third into the row, chip right after it, the action icon on the right edge */
+.vt3 .vt3-row, .vt3 .vt3-row.none { grid-template-columns: 186px 50px 140px minmax(0, 1fr) 32px; }
+.vt3 .vt3-row.none .vt3-val { grid-column: 2 / 4; white-space: normal; }
+.vt3 .vt3-row.none .vt3-chip { grid-column: 4; justify-self: end; }
+@media (max-width: 480px) {
+  .vt3 .vt3-row, .vt3 .vt3-row.none { grid-template-columns: 100px 24px 112px minmax(0, 1fr) 32px; column-gap: 8px; }
+  .vt3 .vt3-method b { font-size: 12.5px; line-height: 16px; }
+}
+.vt3 .vt3-ic, .vt3 .vt3-ic-gap { grid-column: 5; }

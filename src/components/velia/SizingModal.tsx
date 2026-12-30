@@ -1648,7 +1648,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
             <p className="cap">Your Velia size</p>
             <div className="vt-bigrow">
               <p className={`big ${bigShown.length > 3 ? "two" : ""}`}>{bigShown}</p>
-              {subMsgs.includes(COMFORT_LINE) && (
+              {(
                 <>
                   <button
                     type="button"
@@ -1911,9 +1911,33 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     );
   }
 
+  // Retake: the QR step opens inside this same popup (same size), not in a second one on top
+  const retaking = retakeOpen && !!gender && !!ohSession;
+  if (retaking && gender && ohSession) {
+    body = (
+      <OneHandPair
+        key={`retake-${retakeKey}`}
+        gender={gender}
+        hand={sizeRows(ohSession)?.hand ?? "auto"}
+        initialFinger={ohFinger}
+        previous={aiText ? { finger: ohFinger, display: aiText, hand: sizeRows(ohSession)?.hand } : undefined}
+        onConnectedChange={() => {}}
+        onLeave={mobile ? () => setRetakeOpen(false) : undefined}
+        onComplete={(done, finger) => applyRetake(done, finger)}
+      />
+    );
+    footer = null;
+  }
+
   return (
     <>
-      <VeliaModalShell title={title} step={stepFor(screen, paired)} onClose={onClose} onBack={screen === "gender" || link ? undefined : goPrev} footer={footer}>
+      <VeliaModalShell
+        title={title}
+        step={retaking ? 1 : stepFor(screen, paired)}
+        onClose={retaking ? () => setRetakeOpen(false) : onClose}
+        onBack={retaking ? (mobile ? () => setRetakeOpen(false) : undefined) : screen === "gender" || link ? undefined : goPrev}
+        footer={footer}
+      >
         {body}
       </VeliaModalShell>
       {calGuide && <CalibrationGuide kind={calGuide} fingerLabel={fingerLabel} onClose={closeCalGuide} />}
@@ -2013,25 +2037,6 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
             <button type="button" className="velia-info-ok" onClick={() => setInfoOpen(false)}>
               Got it
             </button>
-          </div>
-        </div>
-      )}
-      {retakeOpen && gender && ohSession && (
-        <div className="velia-retake" role="dialog" aria-modal="true" aria-label="Retake the photo of your finger">
-          <div className="velia-retake-card">
-            <button type="button" className="velia-retake-x" aria-label="Close" onClick={() => setRetakeOpen(false)}>
-              ×
-            </button>
-            <OneHandPair
-              key={`retake-${retakeKey}`}
-              gender={gender}
-              hand={sizeRows(ohSession)?.hand ?? "auto"}
-              initialFinger={ohFinger}
-              previous={aiText ? { finger: ohFinger, display: aiText, hand: sizeRows(ohSession)?.hand } : undefined}
-              onConnectedChange={() => {}}
-              onLeave={mobile ? () => setRetakeOpen(false) : undefined}
-              onComplete={(done, finger) => applyRetake(done, finger)}
-            />
           </div>
         </div>
       )}
