@@ -1551,6 +1551,10 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     const [mainMsg, ...subMsgs] = ruleRes.message.split("\n");
     const pickedNow = picked != null && tableRows.some((row) => row.id === picked) && sizeOf(picked) != null;
     const selSize = pickedNow ? finalSize : ruleRes.size;
+    // the methods disagree and no size is recommended yet: show the sizes that were measured ("8 or 10") instead of a dash, with one blue line under it
+    const measuredSizes = [...new Set(tableRows.map((row) => sizeOf(row.id)).filter((v): v is number => v != null))].sort((a, b) => a - b);
+    const disagree = selSize == null && measuredSizes.length >= 2;
+    const bigShown = disagree ? (measuredSizes.length > 2 ? `${measuredSizes.slice(0, -1).join(", ")} or ${measuredSizes[measuredSizes.length - 1]}` : measuredSizes.join(" or ")) : big;
     if (!pickedNow) big = ruleRes.size != null ? String(ruleRes.size) : "–";
     const sizes = new Set(tableRows.map((row) => sizeOf(row.id)).filter((v): v is number => v != null));
     const loose = verdictLoose || (fit == null && selColor === "red");
@@ -1617,8 +1621,8 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         <div className={`velia-result vt-result ${loose ? "" : "fg"}`} data-rows={Math.min(5, tableRows.filter((row) => sizeOf(row.id) !== undefined).length)}>
           <div className="velia-res">
             <p className="cap">Your Velia size</p>
-            <p className={`big ${big.length > 3 ? "two" : ""}`}>{big}</p>
-            <p className={`vt-note vt-rule ${ruleRes.tone === "ok" ? "sure" : "risk"}`} data-rule={ruleRes.rule} role="status">
+            <p className={`big ${bigShown.length > 3 ? "two" : ""}`}>{bigShown}</p>
+            <p className={`vt-note vt-rule ${ruleRes.tone === "ok" || disagree ? "sure" : "risk"}`} data-rule={ruleRes.rule} role="status">
               {mainMsg}
               {subMsgs.map((line) => <span key={line} className="vt-sub">{line}</span>)}
               {camSel && cam?.two && (
@@ -1639,6 +1643,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           </div>
         <div className="vt vt-compact">
           <div className="vt3" aria-label="Methods">
+            {!disagree && (
             <div className="vt3-head">
               <span className="vt3-hm">
                 Method used
@@ -1670,6 +1675,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
               <span>Size measured</span>
               <span>Velia recommended size</span>
             </div>
+            )}
             {tableRows.filter((row) => sizeOf(row.id) !== undefined).map((row) => {
               const size = sizeOf(row.id);
               const isCam = row.id === "camera" || row.id === "cameraLo";
@@ -1763,16 +1769,16 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
           {!selRow && anyTried && (
             <Pill tone="light" onClick={() => setScreen("kit")}>Sizing kit</Pill>
           )}
-          <Pill tone="light" disabled={!PICK_CARDS.some((card) => !methodUsed(card.id) && !blocked(card.id))} onClick={() => setScreen("hub")}>Try another method</Pill>
-          <Pill
-            disabled={selSize == null}
-            onClick={() => {
-              if (selSize == null) return;
-              onComplete({ kind: "size", us: selSize as AvailableUsSize, camera: cameraSize });
-            }}
-          >
-            Done
-          </Pill>
+          <Pill tone={selSize == null ? "dark" : "light"} disabled={!PICK_CARDS.some((card) => !methodUsed(card.id) && !blocked(card.id))} onClick={() => setScreen("hub")}>Try another method</Pill>
+          {selSize != null && (
+            <Pill
+              onClick={() => {
+                onComplete({ kind: "size", us: selSize as AvailableUsSize, camera: cameraSize });
+              }}
+            >
+              Done
+            </Pill>
+          )}
         </div>
       </div>
     );
