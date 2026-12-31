@@ -81,6 +81,8 @@ const rangeLead = (entered?: number, dir?: "above" | "below", noMatch?: boolean,
 };
 /** R10: one method gave a size outside our sizes */
 function rangeMessage(id: RuleMethod, entered?: number, dir?: "above" | "below", noMatch?: boolean, label?: string): string {
+  // a sizing kit above our range: brands differ, so we explain it instead of quoting the number
+  if (id === "kit" && dir === "above" && !noMatch) return "Sizing kits vary by brand: yours points to a size bigger than our largest, US 12. Try a slimmer finger: Velia works on any of them. Or check your sizing kit.";
   const who = cap(SUBJ[id]);
   const size = label ? ` ${label}` : entered != null ? ` US ${entered}` : "";
   const lead = noMatch
