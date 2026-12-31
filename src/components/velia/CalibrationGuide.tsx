@@ -234,14 +234,16 @@ export function CalibrationGuide({ kind, fingerLabel, onClose }: { kind: CalGuid
             {kind === "card" ? (
               <img
                 className="cg-gif"
-                src="/velia/guide/calibrate-screen.gif?v=13"
+                src="/velia/guide/calibrate-screen.gif?v=14"
                 alt="Every screen is different, but a standard bank card is always the same size. Hold a card against your screen: grab the circle, drag it left or right until the outline shrinks or grows to fit the card, then release it."
               />
             ) : (
               <>
-                <div className="velia-guide-fig cg-fig">
-                  <Drawing kind={kind} />
-                </div>
+                <img
+                  className="cg-gif"
+                  src={kind === "ring" ? "/velia/guide/ring-measure.gif?v=1" : "/velia/guide/strip-measure.gif?v=1"}
+                  alt={kind === "ring" ? "Lay your ring on the screen, on the dashed circle, and resize the circle until it matches the inside edge of the ring." : "Lay the strip on the ruler, first line on 0, and slide the blue line to the second line."}
+                />
                 <ol className="velia-guide-steps all">
                   {steps.map(([stepTitle, text], index) => (
                     <li key={stepTitle}>

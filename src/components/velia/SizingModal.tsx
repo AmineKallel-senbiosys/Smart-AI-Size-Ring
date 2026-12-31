@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { fingerPhrase, nextFingerAdvice } from "@/components/explore/FingerPlanStep";
 import { decideReadings, readingFromCirc, type FlowReading, type MethodId } from "@/components/explore/sizing-decision";
 import { Pill, VeliaModalShell } from "@/components/velia/VeliaModalShell";
-import { CalibrationGuide, StripHowTo, type CalGuideKind } from "@/components/velia/CalibrationGuide";
+import { CalibrationGuide, type CalGuideKind } from "@/components/velia/CalibrationGuide";
 import "@/components/velia/calibration-guide.css";
 import "@/components/velia/method-table.css";
 import "@/components/velia/mobile-modal.css";
@@ -2084,9 +2084,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
                     Wrap a thin strip around your {fingerLabel}, mark where it overlaps, then measure that length on screen.
                   </p>
                 </div>
-                <div className="velia-guide-fig cg-fig">
-                  <StripHowTo />
-                </div>
+                <img className="cg-gif" src="/velia/guide/paper-strip.gif?v=1" alt="Cut a strip of paper, wrap it around your finger, mark where the ends overlap, then lay it on the on-screen ruler and move the blue line to the second mark." />
                 <ol className="velia-guide-steps">
                   {STRIP_STEPS.map(([stepTitle, text], index) => (
                     <li key={stepTitle}>
