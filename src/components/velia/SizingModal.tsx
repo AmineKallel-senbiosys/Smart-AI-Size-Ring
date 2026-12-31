@@ -173,10 +173,10 @@ function readingChip(reading: FlowReading): { label: string; className: string }
 }
 
 const STRIP_STEPS = [
-  ["Cut a strip", "Use a thin piece of paper, about the width of the strip shown."],
-  ["Wrap your finger", "Snug is right. Not tight, and not loose."],
-  ["Mark the overlap", "Put a pen mark where the paper meets."],
-  ["Measure that mark", "Lay the strip flat and match its length on the next screen."],
+  ["Cut a thin strip", "About 5 mm wide."],
+  ["Wrap your finger", "Snug, but not tight."],
+  ["Mark the overlap", "Draw one line across both ends, so the strip gets two lines."],
+  ["Measure it on screen", "First line on 0, then move the blue line to the second line."],
 ];
 
 const STRIP_MIN_MM = 40;
@@ -2071,17 +2071,22 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
             onClick={(e) => e.stopPropagation()}
           >
             <div className="velia-m-head">
-              <h2 id="strip-guide-title">Paper strip</h2>
+              <h2 id="strip-guide-title">Find your size</h2>
               <button type="button" className="velia-m-close" aria-label="Close" onClick={() => setStripGuide(false)}>
                 <img src="/velia/icon-close.svg" alt="" />
               </button>
+            </div>
+            <div className="velia-progress" aria-hidden>
+              <i className="on" />
+              <i className="on" />
+              <i className="on" />
             </div>
             <div className="velia-m-body">
               <div className="velia-guide">
                 <div className="velia-head">
                   <h1 className="velia-h1">How to use a paper strip</h1>
                   <p className="velia-desc">
-                    Wrap a thin strip around your {fingerLabel}, mark where it overlaps, then measure that length on screen.
+                    You&apos;ll need a strip of paper, scissors and a pen.
                   </p>
                 </div>
                 <img className="cg-gif" src="/velia/guide/paper-strip.gif?v=1" alt="Cut a strip of paper, wrap it around your finger, mark where the ends overlap, then lay it on the on-screen ruler and move the blue line to the second mark." />
@@ -2090,7 +2095,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
                     <li key={stepTitle}>
                       <span className="n">{index + 1}</span>
                       <p>
-                        <strong>{stepTitle}.</strong> <span>{text}</span>
+                        <strong>{stepTitle.replace("your finger", `your ${fingerLabel}`)}.</strong> <span>{text}</span>
                       </p>
                     </li>
                   ))}
@@ -2098,7 +2103,8 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
               </div>
             </div>
             <div className="velia-m-foot" aria-hidden />
-            <div className="velia-f-row center">
+            <div className="velia-f-row">
+              <Pill tone="light" back onClick={() => setStripGuide(false)}>Back</Pill>
               <Pill
                 onClick={() => {
                   setStripGuide(false);

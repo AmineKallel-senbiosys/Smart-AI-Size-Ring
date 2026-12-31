@@ -194,27 +194,27 @@ export function CalibrationGuide({ kind, fingerLabel, onClose }: { kind: CalGuid
   const steps: [string, string][] =
     kind === "card"
       ? [
-          ["Take a standard-size card.", "A bank or loyalty card works. It must be the same size as a credit card."],
-          ["Hold it flat on the screen.", "Place it right on the dashed outline."],
-          ["Resize the outline.", "Use the slider or the − and + buttons until it matches the card."],
+          ["Hold a card against the screen.", "Any bank or loyalty card works. Nothing is scanned."],
+          ["Drag the slider.", "Stop when the outline matches the card’s edges."],
+          ["Continue.", "We only ask once on this screen."],
         ]
       : kind === "ring"
         ? [
-            ["Pick a ring.", `Choose one that fits you well on your ${fingerLabel}.`],
-            ["Lay it flat on the screen.", "Put it on top of the dashed circle."],
-            ["Resize the circle.", "Make it neither smaller nor bigger than the inside edge of the ring."],
+            ["Lay the ring flat on the screen.", "Place it over the dashed circle."],
+            ["Drag the slider.", "Stop when the circle meets the inner edge of the ring."],
+            ["Continue.", "We turn the diameter into your size."],
           ]
         : [
-            ["Lay your strip on the ruler.", "Put its first line exactly on 0 and keep it straight."],
-            ["Move the blue line.", "Slide it until it sits on the second line."],
+            ["Put the first line on 0.", "Keep the strip straight."],
+            ["Move the blue line to the second line.", "Use the slider or – / +."],
             ["Continue.", "We turn that length into your size."],
           ];
-  const heading = { card: "Calibrate your screen", ring: "Measure your ring", strip: "Measure your strip" }[kind];
-  const title = { card: "Let's turn your screen into a ruler", ring: "Now, measure your ring", strip: "Now, measure your strip" }[kind];
+  const heading = { card: "Find your size", ring: "Find your size", strip: "Find your size" }[kind];
+  const title = { card: "Turn your screen into a ruler", ring: "Now, measure your ring", strip: "Now, measure your strip" }[kind];
   const desc = {
-    card: "A quick, one-time step so everything on screen shows at its true size.",
-    ring: "Your ring tells us exactly how your finger measures. It takes a few seconds.",
-    strip: "Lay the strip you marked on the screen and tell us how long it is between its two lines.",
+    card: "Screens differ in size, but bank cards are all the same. Matching one once lets us measure in real millimetres.",
+    ring: `Use a ring that fits you well on your ${fingerLabel}.`,
+    strip: "Lay the strip on the ruler: first line on 0, blue line on the second.",
   }[kind];
   return (
     <div className="velia-scrim" style={{ zIndex: 80 }} role="presentation" onClick={onClose}>
@@ -225,41 +225,43 @@ export function CalibrationGuide({ kind, fingerLabel, onClose }: { kind: CalGuid
             <img src="/velia/icon-close.svg" alt="" />
           </button>
         </div>
+        <div className="velia-progress" aria-hidden>
+          <i className="on" />
+          <i className="on" />
+          <i className="on" />
+        </div>
         <div className="velia-m-body">
           <div className="velia-guide">
             <div className="velia-head">
               <h1 className="velia-h1">{title}</h1>
-              {kind !== "card" && <p className="velia-desc">{desc}</p>}
+              <p className="velia-desc">{desc}</p>
             </div>
-            {kind === "card" ? (
-              <img
-                className="cg-gif"
-                src="/velia/guide/calibrate-screen.gif?v=14"
-                alt="Every screen is different, but a standard bank card is always the same size. Hold a card against your screen: grab the circle, drag it left or right until the outline shrinks or grows to fit the card, then release it."
-              />
-            ) : (
-              <>
-                <img
-                  className="cg-gif"
-                  src={kind === "ring" ? "/velia/guide/ring-measure.gif?v=1" : "/velia/guide/strip-measure.gif?v=1"}
-                  alt={kind === "ring" ? "Lay your ring on the screen, on the dashed circle, and resize the circle until it matches the inside edge of the ring." : "Lay the strip on the ruler, first line on 0, and slide the blue line to the second line."}
-                />
-                <ol className="velia-guide-steps all">
-                  {steps.map(([stepTitle, text], index) => (
-                    <li key={stepTitle}>
-                      <span className="n">{index + 1}</span>
-                      <p>
-                        <strong>{stepTitle}</strong> <span>{text}</span>
-                      </p>
-                    </li>
-                  ))}
-                </ol>
-              </>
-            )}
+            <img
+              className="cg-gif"
+              src={kind === "card" ? "/velia/guide/calibrate-screen.gif?v=14" : kind === "ring" ? "/velia/guide/ring-measure.gif?v=1" : "/velia/guide/strip-measure.gif?v=1"}
+              alt={
+                kind === "card"
+                  ? "Every screen is different, but a standard bank card is always the same size. Hold a card against your screen: grab the circle, drag it left or right until the outline shrinks or grows to fit the card, then release it."
+                  : kind === "ring"
+                    ? "Lay your ring on the screen, on the dashed circle, and resize the circle until it matches the inside edge of the ring."
+                    : "Lay the strip on the ruler, first line on 0, and slide the blue line to the second line."
+              }
+            />
+            <ol className="velia-guide-steps all">
+              {steps.map(([stepTitle, text], index) => (
+                <li key={stepTitle}>
+                  <span className="n">{index + 1}</span>
+                  <p>
+                    <strong>{stepTitle}</strong> <span>{text}</span>
+                  </p>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
         <div className="velia-m-foot" aria-hidden />
-        <div className="velia-f-row center">
+        <div className="velia-f-row">
+          <Pill tone="light" back onClick={onClose}>Back</Pill>
           <Pill onClick={onClose}>Got it</Pill>
         </div>
       </div>

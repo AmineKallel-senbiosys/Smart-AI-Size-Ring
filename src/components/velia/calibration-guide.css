@@ -108,4 +108,9 @@
   .cs-pen { animation: none; opacity: 0; }
 }
 
-.cg-gif { display: block; width: 100%; max-width: 560px; height: auto; margin: 4px auto 0; }
+.cg-gif { display: block; width: 100%; height: auto; margin: 12px 0 0; border-radius: 16px; }
+.velia-guide .velia-desc { max-width: 570px; }
+
+/* Figma: light-grey number chips, regular-weight step titles */
+.velia-guide-steps .n { background: #f1f1f1; color: #0a0a0a; font-weight: 400; }
+.velia-guide-steps p strong { font-weight: 400; color: #0a0a0a; }
