@@ -1598,3 +1598,18 @@ html:has(.velia-pdp) main {
 
 /* phone cards: a long note ("Not measured. To wear your Velia on this finger, retake the photo.") is smaller so it stays above the radio */
 .ohr-card .ohr-note.long { width: 118px; font-size: 11px; line-height: 14px; letter-spacing: -.1px; }
+
+/* calibration screen: slim info banner (Figma) */
+.velia-note.slim { margin-top: 16px; padding: 12px 20px; border-radius: 16px; font-size: 13px; line-height: 18px; gap: 10px; }
+.velia-note.slim img { width: 20px; height: 20px; }
+
+/* Paper strip step cards (Figma): square cards, not stretched to fill the window */
+@media (min-width: 821px) {
+  .velia-steps { flex: none; }
+  .velia-steps .velia-step { aspect-ratio: 213 / 212; }
+}
+
+/* Ring screen blue panel (Figma): fixed 280px high, not stretched to fill the window */
+@media (min-width: 821px) {
+  .velia-ring-zone { flex: none; height: 280px; }
+}

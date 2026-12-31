@@ -1430,9 +1430,12 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         <div className="velia-head">
           <h1 className="velia-h1">First, calibrate your screen</h1>
           <p className="velia-desc">
-            Hold any bank or loyalty card against the screen and resize the outline to match it. It must be the same size as a credit card. Only needed once.{" "}
-            <button type="button" className="velia-link" onClick={() => setReopenGuide("card")}>How does this work?</button>
+            Hold any bank or loyalty card against the screen and resize the outline to match it. Only needed once.
           </p>
+        </div>
+        <div className="velia-note slim">
+          <img src="/velia/icon-info-blue.svg" alt="" />
+          <span>Nothing is scanned. We don&apos;t read or store any card data.</span>
         </div>
         <div className="velia-card-zone" aria-label="Card outline" ref={zoneRef}>
           <div
@@ -1464,11 +1467,19 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
   }
 
   if (screen === "ring" && calibration) {
+    const ringNow = measuredReading("ring", diameterToCircumference(diameterMm));
+    const ringSizeLabel = ringNow.belowChart
+      ? "Smaller than our sizes"
+      : ringNow.tooLarge
+        ? "Bigger than our sizes"
+        : ringNow.us != null
+          ? `Size ${ringNow.us}`
+          : `Inner diameter ${formatMm(diameterMm, 1)} mm`;
     body = (
       <div className="velia-page">
         <div className="velia-head">
           <h1 className="velia-h1">Fit the circle to your ring</h1>
-          <p className="velia-desc">Lay it flat on the screen and resize the circle to its inner edge.</p>
+          <p className="velia-desc">Lay the ring flat on the screen and resize the circle to its inner edge.</p>
           <div className="velia-links-row">
             <button type="button" className="velia-link" onClick={() => setReopenGuide("ring")}>How does this work?</button>
             <button
@@ -1495,7 +1506,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     );
     footer = (
       <SliderFoot
-        label={`Inner diameter ${formatMm(diameterMm, 1)} mm`}
+        label={ringSizeLabel}
         min={RING_MIN_MM}
         max={RING_MAX_MM}
         step={0.1}
@@ -1510,12 +1521,19 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
   }
 
   if (screen === "strip" && calibration) {
+    const stripNow = measuredReading("strip", stripMm);
+    const stripSizeLabel = stripNow.belowChart
+      ? "Smaller than our sizes"
+      : stripNow.tooLarge
+        ? "Bigger than our sizes"
+        : stripNow.us != null
+          ? `Size ${stripNow.us}`
+          : `Strip length ${formatMm(stripMm, 1)} mm`;
     body = (
       <div className="velia-page">
         <div className="velia-title-row">
           <h1 className="velia-h1">Paper strip</h1>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap", justifyContent: "flex-end" }}>
-            <button type="button" className="velia-link" onClick={() => setReopenGuide("strip")}>How does this work?</button>
             <button
               type="button"
               className="velia-link"
@@ -1560,7 +1578,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     );
     footer = (
       <SliderFoot
-        label={`Strip length ${formatMm(stripMm, 1)} mm`}
+        label={stripSizeLabel}
         min={STRIP_MIN_MM}
         max={STRIP_MAX_MM}
         step={0.5}
