@@ -670,7 +670,6 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
   if (phase === "result") {
     const view = session ? sizeRows(session) : null;
     if (view && !onDone && !test && (pcTook || sentToDesktop)) {
-      const row = view.rows.find((item) => item.finger === (pcTook ?? selected));
       return (
         <div className="oh-phone oh-phone-center oh-handoff">
           <span className="oh-handoff-icon" aria-hidden>
@@ -679,14 +678,7 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
               <path d="M14 33h12M20 27v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </span>
-          <h1 className="oh-p-title">Your size is ready.<br />Let&apos;s finish on your computer.</h1>
-          {row && row.size != null && (
-            <p className="oh-handoff-size">
-              {row.display}
-              <span>{row.label}</span>
-            </p>
-          )}
-          <p className="oh-p-sub">The big screen is where you confirm your fit and lock in your perfect Velia. Your next step is waiting there.</p>
+          <h1 className="oh-p-title">Let&apos;s finish on your computer.</h1>
         </div>
       );
     }
@@ -761,12 +753,8 @@ function PhoneFlowInner({ sessionId, onDone, initialFinger, previous, test = fal
                 >
                   <span className="ohr-size">{row.display}</span>
                   <span className="ohr-finger">{row.label}</span>
-                  <span className={`ohr-note ${row.outOfRange ? "warn" : ""}`}>
-                    {row.between
-                      ? ""
-                      : row.size == null
-                        ? row.outOfRange ? "Outside our sizes." : "Not measured."
-                        : "Should feel comfortable."}
+                  <span className={`ohr-note ${row.outOfRange ? "warn" : ""} ${row.note.length > 30 ? "long" : ""}`}>
+                    {row.note}
                   </span>
                   {row.bestFit && !row.between && <em className="oh-best">Best fit</em>}
                   <span className={`velia-radio ohr-radio ${on ? "on" : ""}`} aria-hidden />

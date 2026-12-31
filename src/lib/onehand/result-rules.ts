@@ -74,6 +74,11 @@ const SN: Record<RuleMethod, string> = { camera: "photo", known: "jeweler", kit:
 const ORDER: RuleMethod[] = ["camera", "known", "kit", "ring", "strip"];
 const isPrecise = (id: RuleMethod) => id === "known" || id === "kit";
 
+/** a sizing kit size bigger than our largest (US 13 and up, or the Indian smart ring 12 that has no match) */
+const KIT_BIGGER_LEAD = "Sizing kits vary by brand: yours points to a size bigger than our largest, US 12.";
+const KIT_BIGGER_TIP = "Try a slimmer finger: Velia works on any of them. Or check your sizing kit.";
+const KIT_BIGGER = `${KIT_BIGGER_LEAD} ${KIT_BIGGER_TIP}`;
+
 /** "US 13 is above our range." (the size the customer typed, when we know it) */
 const rangeLead = (entered?: number, dir?: "above" | "below", noMatch?: boolean, label?: string) => {
   const what = label ?? (entered != null ? `US ${entered}` : "This size");
@@ -82,7 +87,7 @@ const rangeLead = (entered?: number, dir?: "above" | "below", noMatch?: boolean,
 /** R10: one method gave a size outside our sizes */
 function rangeMessage(id: RuleMethod, entered?: number, dir?: "above" | "below", noMatch?: boolean, label?: string): string {
   // a sizing kit above our range: brands differ, so we explain it instead of quoting the number
-  if (id === "kit" && dir === "above" && !noMatch) return "Sizing kits vary by brand: yours points to a size bigger than our largest, US 12. Try a slimmer finger: Velia works on any of them. Or check your sizing kit.";
+  if (id === "kit" && (noMatch || dir === "above")) return KIT_BIGGER;
   const who = cap(SUBJ[id]);
   const size = label ? ` ${label}` : entered != null ? ` US ${entered}` : "";
   const lead = noMatch
@@ -415,6 +420,7 @@ export function hubHeadline(input: RuleInput): { lead: string; accent: string } 
   if (res.rule === "R10") {
     const out = input.others.find((m) => m.us == null && isPrecise(m.id) && (m.entered != null || m.label));
     const outAny = input.others.find((m) => m.us == null);
+    if (out?.id === "kit" && out.noMatch) return { lead: KIT_BIGGER_LEAD, accent: KIT_BIGGER_TIP };
     return { lead: out ? rangeLead(out.entered, out.dir, out.noMatch, out.label) : outAny ? `${cap(OWN[outAny.id])} size is ${outAny.dir ?? "outside"} our range.` : "That size is outside our range.", accent: more ? "Redo it, add another method, or try another finger." : "Redo it, or try another finger." };
   }
   if (res.size != null) {
