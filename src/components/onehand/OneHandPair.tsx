@@ -11,7 +11,6 @@ import { createSession, getSession, type FingerKey, type Gender, type HandSide, 
 const ACTIVE_MS = 16000;
 
 const PHASE_TEXT: Record<string, string> = {
-  guide: "Follow the steps on your phone.",
   camera: "Take the photo on your phone.",
   processing: "Measuring your fingers…",
 };
@@ -227,7 +226,7 @@ export function OneHandPair({
     return (
       <div className="oh-center oh-connected">
         <h1 className="velia-h1 oh-title">Phone connected</h1>
-        <p className="velia-desc oh-sub">{(phase && PHASE_TEXT[phase]) || "Follow the steps on your phone."}</p>
+        {phase && PHASE_TEXT[phase] ? <p className="velia-desc oh-sub">{PHASE_TEXT[phase]}</p> : null}
         {phase === "processing" && <div className="oh-spin" role="status" aria-label="Measuring" />}
         {error && <div className="msg amber oh-msg">{error}</div>}
       </div>
@@ -278,7 +277,7 @@ export function OneHandPair({
     <div className="oh-center">
       <h1 className="velia-h1 oh-title">Let&apos;s find your perfect size</h1>
       <p className="velia-desc oh-sub">
-        Find your perfect size for this ring with our AI Virtual Sizer.
+        Find your perfect size for this ring with our AI Virtual Sizer
         <br />
         Scan the QR and follow the steps, it takes less than 2 minutes.
       </p>

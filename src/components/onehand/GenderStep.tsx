@@ -14,7 +14,7 @@ export function GenderStep({ gender, onGender }: { gender: Gender | null; onGend
       <div className="velia-head">
         <h1 className="velia-h1">What was your sex assigned at birth?</h1>
         <p className="velia-desc">
-          This helps provide accurate, meaningful results.
+          We use it to read your hand photo more accurately.
         </p>
       </div>
       <div className="velia-opts oh-gender" role="radiogroup" aria-label="Gender">

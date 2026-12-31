@@ -1032,7 +1032,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
   if (screen === "gender") {
     body = <GenderStep gender={gender} onGender={setGender} />;
     footer = (
-      <div className="velia-f-row center">
+      <div className="velia-f-row" style={{ justifyContent: "flex-end" }}>
         <Pill
           disabled={!gender}
           onClick={() => {
@@ -1091,20 +1091,8 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         }}
       />
     );
-    footer = (
-      <div className="velia-f-row">
-        <Pill
-          tone="light"
-          back
-          onClick={() => {
-            setPaired(false);
-            setScreen("gender");
-          }}
-        >
-          Back
-        </Pill>
-      </div>
-    );
+    // QR code page and "Phone connected": no Back button, as in the design
+    footer = null;
   }
 
   if (screen === "sizes" && ohSession) {

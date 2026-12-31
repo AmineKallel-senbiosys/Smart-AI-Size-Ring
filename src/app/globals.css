@@ -1086,7 +1086,7 @@ html:has(.velia-pdp) main {
 .oh-title { max-width: none; text-align: center; }
 .oh-sub { margin: 8px 0 0; max-width: 520px; text-align: center; }
 .oh-msg { margin-top: 16px; max-width: 520px; text-align: left; }
-.oh-qr { margin-top: 40px; flex: none; background: #fff; }
+.oh-qr { margin-top: 64px; flex: none; background: #fff; }
 .oh-qr svg { width: 100%; height: 100%; display: block; }
 .oh-qr-wait { border-radius: 24px; background: #f3f3f3; animation: oh-pulse 1.2s ease-in-out infinite; }
 @keyframes oh-pulse { 50% { opacity: .5; } }
@@ -1613,3 +1613,8 @@ html:has(.velia-pdp) main {
 @media (min-width: 821px) {
   .velia-ring-zone { flex: none; height: 280px; }
 }
+
+/* gender screen (Figma): 56px rows, 8px gap, 14px labels */
+.oh-gender { gap: 8px; }
+.oh-gender .velia-opt { height: 56px; font-size: 14px; }
+.oh-gender .velia-opt.on { background: #fff; }
