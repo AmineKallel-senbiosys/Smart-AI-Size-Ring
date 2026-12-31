@@ -77,7 +77,7 @@ Node.js 24 and Python 3.11. Double-click `start.bat` or run `npm start`, then op
 
 **HTTPS host for phones.** The phone camera needs https, so the app must be reachable on an HTTPS host. Set the address in `PUBLIC_URL`; the page then shows a QR code that points to it. During development a tunnel (for example ngrok) can provide the host; if `PUBLIC_URL` is not set the server looks for a local tunnel on ports 4040 to 4049. A permanent server is the plan for later.
 
-Environment variables: `PORT` (default 4185), `PUBLIC_URL`, `ADMIN_PIN`, `RING_VISION_THREADS` (CPU threads for the worker, default 1), `RING_PYTHON` (Python executable). A change to `server.mjs` or `sizing.mjs` needs a restart; changes in `public/` only need a page refresh.
+Environment variables: `PORT` (default 4185), `PUBLIC_URL`, `ADMIN_PIN`, `RING_VISION_THREADS` (CPU threads per worker, default 1), `RING_MEASURE_WORKERS` / `RING_INSPECT_WORKERS` (how many Python workers measure photos / check the live camera at the same time; by default chosen from the CPU count and memory, 3 and 2 on 4 CPU / 8 GB; each worker starts only when needed and uses roughly 0.5–1 GB), `RING_PYTHON` (Python executable). A change to `server.mjs` or `sizing.mjs` needs a restart; changes in `public/` only need a page refresh.
 
 ## 6. Pages and API
 
