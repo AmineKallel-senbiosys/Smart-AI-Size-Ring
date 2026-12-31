@@ -190,7 +190,7 @@ export function StripHowTo() {
   );
 }
 
-export function CalibrationGuide({ kind, fingerLabel, onClose }: { kind: CalGuideKind; fingerLabel: string; onClose: () => void }) {
+export function CalibrationGuide({ kind, fingerLabel, onClose, onBack }: { kind: CalGuideKind; fingerLabel: string; onClose: () => void; onBack?: () => void }) {
   const steps: [string, string][] =
     kind === "card"
       ? [
@@ -228,7 +228,7 @@ export function CalibrationGuide({ kind, fingerLabel, onClose }: { kind: CalGuid
         <div className="velia-progress" aria-hidden>
           <i className="on" />
           <i className="on" />
-          <i className="on" />
+          <i />
         </div>
         <div className="velia-m-body">
           <div className="velia-guide">
@@ -261,7 +261,7 @@ export function CalibrationGuide({ kind, fingerLabel, onClose }: { kind: CalGuid
         </div>
         <div className="velia-m-foot" aria-hidden />
         <div className="velia-f-row">
-          <Pill tone="light" back onClick={onClose}>Back</Pill>
+          <Pill tone="light" back onClick={onBack ?? onClose}>Back</Pill>
           <Pill onClick={onClose}>Got it</Pill>
         </div>
       </div>

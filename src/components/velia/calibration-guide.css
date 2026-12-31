@@ -114,3 +114,6 @@
 /* Figma: light-grey number chips, regular-weight step titles */
 .velia-guide-steps .n { background: #f1f1f1; color: #0a0a0a; font-weight: 400; }
 .velia-guide-steps p strong { font-weight: 400; color: #0a0a0a; }
+/* step number chips centred on their text line */
+.velia-guide-steps li { align-items: center; }
+.velia-guide-steps .n { line-height: 1; padding-top: 0; }

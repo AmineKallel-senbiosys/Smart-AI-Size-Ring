@@ -60,7 +60,7 @@ const KIT_TABS: { id: KitBrand; label: string }[] = [
 ];
 
 const PICK_CARDS: { id: MethodId; title: string; sub: string }[] = [
-  { id: "known", title: "Convert my ring size", sub: "From a jeweler or another ring sizing kit" },
+  { id: "known", title: "Convert my ring size", sub: "From a jeweler" },
   { id: "kit", title: "Ring sizing kit", sub: "Another smart ring brand" },
   { id: "ring", title: "Measure a ring I own", sub: "Match a circle on screen" },
   { id: "strip", title: "Measure my finger with paper", sub: "Wrap a strip, mark it,\nmeasure on screen" },
@@ -1132,20 +1132,9 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         }}
       />
     );
+    // "Your first estimates": no Back button, as in the design
     footer = (
-      <div className="velia-f-row">
-        <Pill
-          tone="light"
-          back
-          onClick={() => {
-            setOhSession(null);
-            setPaired(false);
-            setCheckedHands([]);
-            setScreen(mobile ? "pair" : "gender");
-          }}
-        >
-          Back
-        </Pill>
+      <div className="velia-f-row" style={{ justifyContent: "flex-end" }}>
         {!test && (
           <div className="oh-continue-wrap">
             <Pill disabled={!ohPicked} onClick={() => confirmSize()}>Continue</Pill>
@@ -1247,7 +1236,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
         <Pill tone="light" back onClick={goBack}>Back</Pill>
         <div className="velia-f-right">
           {readings.length > 0 && (
-            <Pill tone="light" onClick={() => setScreen("result")}>See my table</Pill>
+            <Pill tone="light" onClick={() => setScreen("result")}>See my results</Pill>
           )}
           {!pickMode && readings.length < 4 && (
             <Pill
@@ -1271,7 +1260,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
       <div className="velia-page">
         <div className="velia-head">
           <h1 className="velia-h1">Convert my ring size</h1>
-          <p className="velia-desc">From a jeweler or another ring sizing kit</p>
+          <p className="velia-desc">From a jeweler</p>
         </div>
         <div className="seg velia-region" role="group" aria-label="Size system" style={{ width: "100%" }}>
           {(["mm", "us", "uk"] as const).map((sys) => (
@@ -2022,7 +2011,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
     footer = (
       <div className="velia-f-row">
         <Pill tone="light" back onClick={goBack}>Back</Pill>
-        <Pill onClick={() => finishModal({ kind: "kit", camera: cameraSize })}>Get the sizing kit · $20</Pill>
+        <Pill onClick={() => finishModal({ kind: "kit", camera: cameraSize })}>Order a free sizing kit</Pill>
       </div>
     );
   }
@@ -2066,7 +2055,20 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
       >
         {body}
       </VeliaModalShell>
-      {calGuide && <CalibrationGuide kind={calGuide} fingerLabel={fingerLabel} onClose={closeCalGuide} />}
+      {calGuide && <CalibrationGuide
+          kind={calGuide}
+          fingerLabel={fingerLabel}
+          onClose={closeCalGuide}
+          onBack={
+            reopenGuide
+              ? closeCalGuide
+              : () => {
+                  // Back from the first pop-up of a screen goes to the methods page
+                  closeCalGuide();
+                  methodBack();
+                }
+          }
+        />}
       {stripGuide && (
         <div className="velia-scrim" style={{ zIndex: 80 }} role="presentation" onClick={() => setStripGuide(false)}>
           <div
@@ -2085,7 +2087,7 @@ export function SizingModal({ onClose, onComplete, test = false, link }: Props) 
             <div className="velia-progress" aria-hidden>
               <i className="on" />
               <i className="on" />
-              <i className="on" />
+              <i />
             </div>
             <div className="velia-m-body">
               <div className="velia-guide">

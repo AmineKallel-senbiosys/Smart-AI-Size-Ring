@@ -713,7 +713,7 @@ function KitOffer({
         ))}
       </div>
       <div className="flex flex-wrap gap-3">
-        <button type="button" onClick={onOrder} className="btn-primary px-7">{ordered ? "✓ Sizing kit added" : "Get the sizing kit · $20"}</button>
+        <button type="button" onClick={onOrder} className="btn-primary px-7">{ordered ? "✓ Sizing kit added" : "Order a free sizing kit"}</button>
         <button type="button" onClick={onBack} className="btn-secondary px-5">{backLabel}</button>
       </div>
     </div>

@@ -49,7 +49,7 @@ export type RuleResult = {
 /* ------------------------------ fixed texts (sheet "Message conventions") ------------------------------ */
 
 export const COMFORT_LINE = "Velia is designed to be worn comfortably, even slightly loose: its sensors all around the ring keep measuring accurately.";
-export const KIT_LINE = "Still unsure? Order our sizing kit for $20, fully deducted from your ring.";
+export const KIT_LINE = "Still unsure? Order a free sizing kit.";
 
 /** how a method is called inside a sentence */
 const OWN: Record<RuleMethod, string> = {
